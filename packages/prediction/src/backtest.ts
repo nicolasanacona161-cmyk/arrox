@@ -5,7 +5,7 @@ const MAX_WINDOWS = 36;
 /** Las pruebas se reparten en los últimos ~3 años: más atrás el mercado era otro. */
 const LOOKBACK_WEEKS = 156;
 const WEIGHT_STEP = 0.1;
-/** Los modelos solo se apartan de "el precio no cambia" si mejoran su error al menos un 2 %. */
+/** Los modelos solo se apartan de "el precio no cambia" si mejoran su error al menos un 5 %. */
 const MIN_GAIN_OVER_NAIVE = 0.05;
 /** "No cambia" e inercia siempre compiten; los modelos de tendencia y temporada solo si, solos, mejoran un 5 %. */
 const BASE_MODELS: readonly ModelName[] = ["naive", "momentum"];

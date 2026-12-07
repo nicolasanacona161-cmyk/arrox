@@ -8,11 +8,11 @@ Archivos del motor (`packages/prediction/src`):
 
 | Archivo | Qué hace |
 | --- | --- |
-| `engine.ts` | Orquesta todo: valida, arma la serie, corre backtest y modelos, combina, aplica el paddy, calcula intervalo, tendencia, fechas y confianza. |
-| `series.ts` | Limpieza de datos y conversión a serie semanal. |
+| `engine.ts` | Orquesta todo: valida, arma la serie, corre backtest y modelos, elige pesos, aplica el paddy, calcula rango, tendencia, fechas y confianza. |
+| `series.ts` | Limpieza de datos y conversión a serie semanal, con la marca de qué semanas tienen dato real. |
 | `calendar.ts` | Numeración de semanas (lunes) y posición de cada semana dentro del año. |
-| `models.ts` | Índices estacionales, Holt amortiguado, modelo estacional/ingenuo y regresión lineal. |
-| `backtest.ts` | Backtest con origen rodante, MAPE y combinación ponderada. |
+| `models.ts` | Índices estacionales y los cinco modelos: Holt amortiguado, estacional, regresión lineal, "no cambia" e inercia. |
+| `backtest.ts` | Pruebas con origen rodante, MAPE, búsqueda de pesos, escala del rango y aciertos de dirección. |
 | `lead.ts` | Paddy como indicador adelantado: rezago, correlación y ajuste. |
 | `math.ts` | Utilidades: media, regresión lineal, correlación, `clamp`, redondeo a 2 decimales. |
 | `explain.ts` | Frases en español para el tendero. |
@@ -20,7 +20,7 @@ Archivos del motor (`packages/prediction/src`):
 
 ## 1. Resumen
 
-El motor toma el historial de precios de un producto, lo pasa a un precio por semana y prueba tres formas sencillas de proyectarlo: seguir la tendencia reciente pero frenándola poco a poco (Holt amortiguado), repetir el nivel actual ajustado por la época del año (estacional, o el último precio si todavía no hay un año de datos) y prolongar la línea recta de las últimas 12 semanas. Antes de predecir, simula qué tan bien le habría ido a cada método en las semanas pasadas y le da más peso al que menos se equivocó. Si el precio del paddy verde suele anticipar el precio del producto, y si usarlo mejora esa simulación, corrige la predicción con los movimientos recientes del paddy. Al final redondea los precios, calcula un rango probable, decide si el precio sube, baja o se mantiene (umbral del 2 %) y asigna una confianza según el error de la simulación.
+El motor toma el historial de precios de un producto, lo pasa a un precio por semana (las semanas sin dato se rellenan por interpolación, pero quedan marcadas) y calcula cinco proyecciones: "el precio no cambia" (repite el último precio), inercia (prolonga el último cambio y lo va apagando), Holt amortiguado, estacional y la línea recta de las últimas 12 semanas. Antes de predecir, se para en fechas pasadas con dato real, predice con lo que se sabía entonces y mide el error solo contra datos reales. Con esas pruebas busca la mezcla de modelos que menos se equivoca. "No cambia" e inercia siempre compiten; los otros tres solo entran si, cada uno por su cuenta, le ganan a "no cambia" al menos un 5 %, y la mezcla solo se usa si también le gana al menos un 5 %. Si no, la predicción es "el precio no cambia". El paddy verde corrige la predicción solo si baja el error de las pruebas al menos un 5 %. Al final redondea los precios, arma un rango del 80 % con los errores reales de las pruebas, decide si el precio sube, baja o se mantiene (umbral del 2 %) y asigna como confianza la tasa con que el motor acertó esa dirección en las pruebas.
 
 ## 2. Entradas y salidas
 
@@ -59,10 +59,12 @@ Reglas:
 
   $$x_g = x_a + (x_b - x_a)\cdot\frac{g - a}{b - a}$$
 
-  donde `a` y `b` son las semanas con dato a cada lado del hueco.
+  donde `a` y `b` son las semanas con dato a cada lado del hueco. Esto cubre la serie mensual del DANE-SIPSA, donde entre un dato y el siguiente faltan 3 o 4 semanas.
 - **Huecos largos:** si faltan 5 o más semanas seguidas, se descarta todo lo anterior al hueco. Solo se conserva el tramo continuo más reciente.
 
-El resultado es una serie $x_1, \dots, x_n$ con un valor por semana. `n` incluye las semanas interpoladas.
+El resultado es una serie $x_1, \dots, x_n$ con un valor por semana, más un vector `observed` que vale `true` en las semanas con dato real y `false` en las interpoladas. `n` incluye las semanas interpoladas. La primera y la última semana siempre tienen dato real.
+
+Las semanas interpoladas se usan para la estacionalidad, Holt, la regresión, el paddy y las frases. No se usan como dato en el backtest (ni como origen ni como punto de comparación) ni en el modelo de inercia.
 
 ### 3.3 Datos mínimos y `InsufficientDataError` (`series.ts`, `types.ts`, `engine.ts`)
 
@@ -70,8 +72,10 @@ El resultado es una serie $x_1, \dots, x_n$ con un valor por semana. `n` incluye
 - Un hueco de 5 o más semanas puede provocar este error aunque haya muchos datos viejos, porque solo cuenta el tramo continuo más reciente.
 - Otros umbrales de datos, que no generan error pero cambian el comportamiento:
   - Estacionalidad: requiere al menos `SEASONAL_MIN_WEEKS = 52` semanas y, en la práctica, entre 60 y 64 (ver 3.4).
+  - Inercia: requiere al menos `MOMENTUM_MIN_OBS = 6` semanas con dato real; con menos, repite el último precio (ver 3.5).
   - Paddy: requiere al menos 8 semanas de paddy y 16 parejas de cambios semanales por rezago (ver 3.8).
-  - Confianza: se castiga si hay menos de 52 semanas (ver 3.11).
+  - Rango: requiere al menos 8 errores en el backtest para calibrarse (ver 3.9).
+  - Confianza: se mide por aciertos de dirección solo con al menos 6 pruebas, y se castiga si hay menos de 52 semanas (ver 3.11).
 
 ### 3.4 Índices estacionales mensuales (`models.ts`, `seasonalFactors` y `factorAt`)
 
@@ -95,9 +99,11 @@ $$s(\text{semana}) = F_{m \bmod 12} + (F_{(m+1) \bmod 12} - F_{m \bmod 12})\cdot
 
 Sin estacionalidad, $s = 1$ siempre.
 
-**Serie desestacionalizada:** $d_t = x_t / s_t$. Los tres modelos trabajan sobre $d_t$ y luego multiplican su proyección por el factor de la semana futura $s_{T+h}$.
+**Serie desestacionalizada:** $d_t = x_t / s_t$. Holt, el modelo estacional y la regresión trabajan sobre $d_t$ y luego multiplican su proyección por el factor de la semana futura $s_{T+h}$. "No cambia" e inercia trabajan sobre los precios sin desestacionalizar.
 
-### 3.5 Los tres modelos (`models.ts`, `runModels`)
+### 3.5 Los cinco modelos (`models.ts`, `runModels`)
+
+Cada modelo produce un camino de $H' = H + gap$ semanas (ver 3.6 para `gap`).
 
 #### Holt con tendencia amortiguada (`fitHolt`, `holtForecast`)
 
@@ -125,17 +131,17 @@ $$\hat x^{Holt}_{T+h} = \left(\ell_n + b_n \sum_{i=1}^{h}\phi^i\right)\cdot s_{T
 
 Como φ < 1, la tendencia se va frenando: con φ = 0,9, aunque el horizonte sea infinito la tendencia acumulada nunca pasa de 9 veces la pendiente semanal.
 
-Este ajuste también produce el **error relativo a 1 paso** que se usa en el intervalo (3.9):
+Este ajuste también produce el **error relativo a 1 paso**, que solo se usa como respaldo del rango (3.9):
 
 $$\sigma_{rel} = \sqrt{\frac{1}{n-1}\sum_{t=2}^{n}\left(\frac{e_t}{\hat d_t}\right)^2}$$
 
-#### Modelo estacional, o ingenuo si no hay estacionalidad
+#### Modelo estacional
 
-- Con índices estacionales: nivel = promedio de las últimas 4 semanas desestacionalizadas.
+Nivel = promedio de las últimas 4 semanas desestacionalizadas:
 
-  $$\hat x^{est}_{T+h} = \frac{d_{n-3} + d_{n-2} + d_{n-1} + d_n}{4}\cdot s_{T+h}$$
+$$\hat x^{est}_{T+h} = \frac{d_{n-3} + d_{n-2} + d_{n-1} + d_n}{4}\cdot s_{T+h}$$
 
-- Sin índices: es el modelo ingenuo, que repite el último precio semanal: $\hat x_{T+h} = x_n$. En la etiqueta `method` aparece como `naive`.
+Sin índices estacionales este modelo repetiría el último precio, igual que "no cambia". Por eso `engine.ts` lo saca de la competencia cuando no hay estacionalidad.
 
 #### Regresión lineal reciente (`math.ts`, `linearFit`)
 
@@ -144,50 +150,87 @@ Mínimos cuadrados sobre las últimas `LINEAR_WINDOW = 12` semanas desestacional
 $$b = \frac{\sum (i - \bar i)(d_i - \bar d)}{\sum (i - \bar i)^2}, \qquad a = \bar d - b\,\bar i$$
 $$\hat x^{lin}_{T+h} = \big(a + b\,(m - 1 + h)\big)\cdot s_{T+h}, \qquad m = \min(12, n)$$
 
+Con la serie mensual del DANE, esas 12 semanas contienen unos 3 datos reales; el resto son semanas interpoladas.
+
+#### "El precio no cambia" (`naive`)
+
+Repite el último precio semanal en todo el horizonte: $\hat x^{naive}_{T+h} = x_n$. Es la referencia contra la que se mide todo lo demás.
+
+#### Inercia (`momentum`, `momentumForecast`)
+
+Prolonga el último cambio entre datos reales y lo va apagando. Sean $i_1 < i_2 < \dots < i_m$ las semanas con dato real. Si $m <$ `MOMENTUM_MIN_OBS` $= 6$, el camino es plano en $x_n$. Si no:
+
+1. **Cambios logarítmicos** entre datos reales consecutivos, para $j = 2, \dots, m$:
+
+   $$r_j = \ln\frac{x_{i_j}}{x_{i_{j-1}}}$$
+
+2. **Apagado** $\phi$: autocorrelación a un paso de esos cambios (regresión por el origen, sin restar la media), acotada a [0; 0,9]:
+
+   $$\phi = \operatorname{clamp}\left(\frac{\sum_j r_{j-1}\, r_j}{\sum_j r_{j-1}^2},\ 0,\ 0.9\right)$$
+
+3. **Espaciado** $g$: mediana de los huecos $i_j - i_{j-1}$ en semanas (si hay un número par de huecos, el mayor de los dos centrales). Con datos mensuales suele ser 4.
+4. **Cambio acumulado** a $h$ semanas, con $q = h/g$ (número de datos futuros, puede ser fraccionario) y $r = r_m$ el último cambio:
+
+   $$C_h = \frac{r\,\phi\,(1 - \phi^{q})}{1 - \phi} \quad (C_h = 0 \text{ si } \phi = 0)$$
+   $$\hat x^{mom}_{T+h} = x_n\, e^{C_h}$$
+
+Es la suma $r\phi + r\phi^2 + \dots$ hasta $q$ términos: el siguiente cambio es $\phi$ veces el último, el que sigue $\phi^2$, y así. A horizonte infinito el cambio total tiende a $r\,\phi/(1-\phi)$; con $\phi = 0,55$ eso es 1,22 veces el último cambio, y con el tope 0,9 sería 9 veces.
+
 #### Piso
 
-Ningún modelo puede proyectar menos del 5 % del último precio semanal:
+Holt, estacional y regresión no pueden proyectar menos del 5 % del último precio semanal:
 
 $$\hat x_{T+h} \leftarrow \max(0.05\,x_n,\ \hat x_{T+h})$$
 
-### 3.6 Backtest y MAPE (`backtest.ts`)
+"No cambia" e inercia no lo necesitan: siempre dan un precio positivo.
 
-El backtest simula predicciones hechas en el pasado y las compara con lo que realmente pasó.
+### 3.6 Backtest y MAPE (`backtest.ts`, `backtest`)
 
-Constantes: `MIN_TRAIN = 6`, `TARGET_WINDOWS = 10`, `MAX_WINDOWS = 12`.
+El backtest se para en semanas pasadas, predice solo con los datos hasta ahí y compara con lo que realmente pasó.
 
-Sea $H' = H + gap$, donde `gap` son las semanas entre el último dato y `asOf` (normalmente 0). Entonces:
+Constantes: `MIN_TRAIN = 6`, `LOOKBACK_WEEKS = 156`, `MAX_WINDOWS = 36`.
 
-$$h_b = \operatorname{clamp}(n - 15,\ 1,\ H')$$
-$$k = \min(12,\ n - h_b - 5)$$
+Sea $H' = H + gap$, donde `gap` son las semanas entre el último dato y `asOf` (con la API, las semanas que lleva de rezago el último dato del DANE). Con índices de semana $o = 0, \dots, n-1$:
 
-- $h_b$ es el horizonte de cada prueba: el pedido, salvo que la serie sea corta, en cuyo caso se acorta para dejar unas 10 ventanas.
-- Se hacen $k$ pruebas con origen rodante: los orígenes son las últimas $k$ semanas que todavía dejan $h_b$ semanas reales por delante, y nunca antes de la semana 6.
-- En cada prueba se corre el proceso completo (estacionalidad incluida) solo con los datos hasta el origen y se pronostican $h_b$ semanas.
+1. **Orígenes candidatos:** toda semana $o$ que cumpla las tres condiciones:
+   - $\max(5,\ n - 1 - 156) \le o \le n - 2$: al menos 6 semanas de entrenamiento y dentro de las últimas ~156 semanas (unos 3 años; más atrás el mercado era otro);
+   - la semana $o$ tiene dato real;
+   - hay al menos una semana con dato real entre $o + 1$ y $o + H'$.
+2. **Reparto:** si hay más de 36 candidatos, se toman 36 repartidos de forma pareja entre el primero y el último (el candidato número $\operatorname{round}(i\,(N-1)/35)$, para $i = 0, \dots, 35$). Si no, se usan todos.
+3. **Cada prueba:** se corre `runModels` completo (estacionalidad incluida) solo con los datos hasta $o$ y se pronostican $H'$ semanas. Solo se comparan los pasos $j$ en que la semana $o + j$ tiene dato real; las semanas interpoladas no cuentan.
 
-Ejemplos: con $n = 40$ y $H = 12$, son 12 ventanas de 12 semanas; con $n = 20$ y $H = 8$, son 10 ventanas de 5 semanas; con $n = 8$, son 2 ventanas de 1 semana.
+Con la serie mensual del DANE, cada prueba arranca en un mes con dato y se compara con los datos mensuales que caen dentro del horizonte (unos 3 con 12 semanas). Salen unas 35 pruebas, una por mes de los últimos 3 años. Las pruebas más recientes solo tienen los pasos que ya se conocen.
 
-**MAPE** (error porcentual absoluto medio), sobre todos los puntos de todas las ventanas:
+**MAPE** (error porcentual absoluto medio), sobre todos los pasos con dato real de todas las pruebas:
 
 $$MAPE = \frac{1}{N}\sum \frac{|real - pronóstico|}{real}$$
 
-Se calcula por modelo y también para la combinación final.
+Se calcula por modelo, para "no cambia" (`naiveMape`) y para la combinación final (`backtestMape`).
 
-### 3.7 Ponderación de los modelos (`engine.ts`, `backtest.ts` `combine`)
+### 3.7 Elección de pesos (`backtest.ts`, `fitWeights` y `combine`; `engine.ts`)
 
-Cada modelo pesa en proporción inversa a su MAPE en el backtest:
+Compiten los cinco modelos, salvo el estacional cuando no hay índices (3.5).
 
-$$w_m = \frac{1/\max(MAPE_m,\ 0.0001)}{\sum_j 1/\max(MAPE_j,\ 0.0001)}$$
+1. Se calcula $MAPE_{naive}$. Si no se puede calcular, no hay backtest (ver al final).
+2. **Entrada:** "no cambia" e inercia siempre compiten. Holt, estacional y regresión solo entran si, cada uno por su cuenta, cumplen
 
-Si no hay backtest válido, los tres pesan 1/3. La predicción combinada de cada semana es:
+   $$MAPE_m \le (1 - 0.05)\cdot MAPE_{naive}$$
 
-$$\hat x_{T+h} = w_{Holt}\,\hat x^{Holt}_{T+h} + w_{est}\,\hat x^{est}_{T+h} + w_{lin}\,\hat x^{lin}_{T+h}$$
+   (`MIN_GAIN_TO_ENTER = 0.05`).
+3. **Búsqueda:** se prueban todas las combinaciones de pesos múltiplos de 0,1 que suman 1 entre los modelos que entraron (`WEIGHT_STEP = 0.1`): 11 combinaciones con 2 modelos, 1.001 con 5. Para cada una se calcula el MAPE del camino combinado
 
-Con estos mismos pesos se recalcula el MAPE de la combinación sobre las ventanas del backtest. Ese es el `backtestMape` que se reporta, salvo que el paddy lo mejore.
+   $$\hat x_{T+h} = \sum_m w_m\, \hat x^{m}_{T+h}$$
+
+   y se queda la de menor MAPE. Se arranca con "no cambia" solo (peso 1) y una combinación solo reemplaza a la mejor si la mejora estrictamente.
+4. **Filtro final:** si la mejor combinación no cumple $MAPE \le (1 - 0.05)\cdot MAPE_{naive}$ (`MIN_GAIN_OVER_NAIVE = 0.05`), se descarta y se usa "no cambia" con peso 1.
+
+Así, en el backtest el resultado nunca queda peor que "no cambia", y solo se aparta de él si gana con margen. El MAPE de la combinación elegida es el `backtestMape` que se reporta, salvo que el paddy lo mejore.
+
+**Sin backtest** (no hay pruebas o ningún paso con dato real): los modelos que compiten pesan lo mismo (1/4 sin estacionalidad, 1/5 con ella), `backtestMape` y `naiveMape` quedan en `null` y el paddy no se aplica.
 
 ### 3.8 Paddy verde como indicador adelantado (`lead.ts`, `engine.ts`)
 
-**Cambios semanales.** Para el producto y para el paddy, cada uno ya convertido a serie semanal con las mismas reglas de 3.1 y 3.2:
+**Cambios semanales.** Para el producto y para el paddy, cada uno ya convertido a serie semanal con las mismas reglas de 3.1 y 3.2 (con semanas interpoladas incluidas):
 
 $$r_t = \frac{x_t}{x_{t-1}} - 1$$
 
@@ -219,17 +262,30 @@ $$\beta_{paddy} = \operatorname{clamp}\left(\frac{\sum (x - \bar x)(y - \bar y)}
 
 En la práctica, el paddy solo aporta información nueva durante las primeras $L$ semanas, más las semanas en que los datos del paddy vayan por delante de los del producto. Después, el desvío se arrastra fijo.
 
-**Filtro final.** El ajuste se aplica al mismo backtest, usando en cada ventana solo los cambios del paddy conocidos hasta el origen. Si el MAPE ajustado es menor o igual al MAPE de la combinación, el paddy se usa y ese MAPE pasa a ser el `backtestMape`. Si no, se ignora. El rezago aceptado queda en `diagnostics.paddyLagWeeks` y en la etiqueta `+paddy-lagL`.
+**Filtro final.** El ajuste se aplica a las mismas pruebas del backtest, usando en cada una solo los cambios del paddy conocidos hasta su origen. El paddy se usa solo si baja el error al menos un 5 % (`MIN_LEAD_GAIN = 0.05`):
 
-### 3.9 Intervalo de confianza (`engine.ts`)
+$$MAPE_{paddy} < (1 - 0.05)\cdot MAPE_{combinación}$$
 
-Intervalo nominal del 80 %, con `Z80 = 1.28`:
+En ese caso, $MAPE_{paddy}$ pasa a ser el `backtestMape` y el camino ajustado es el que se usa para el rango y la confianza. Si no, se ignora. El rezago aceptado queda en `diagnostics.paddyLagWeeks` y en la etiqueta `+paddy-lagL`.
 
-$$\text{semiancho}_k = 1.28 \cdot \sigma_{rel} \cdot \tilde x_{T+k} \cdot \sqrt{k}$$
-$$lower_k = \min\big(price_k,\ \text{redondeo}(\max(0,\ \tilde x_{T+k} - \text{semiancho}_k))\big)$$
-$$upper_k = \max\big(price_k,\ \text{redondeo}(\tilde x_{T+k} + \text{semiancho}_k)\big)$$
+### 3.9 Rango del 80 % (`backtest.ts`, `errorsOf` e `intervalScale`; `engine.ts`)
 
-$\sigma_{rel}$ es el error relativo a 1 paso de Holt (3.5) y $k$ cuenta desde el último dato, incluido el `gap` si hay `asOf`. El factor $\sqrt{k}$ supone que la incertidumbre crece con la raíz del número de semanas. `lowerBound` y `upperBound` son los de la última semana del horizonte.
+El rango se calibra con los errores reales del backtest, medidos sobre el camino final (con paddy, si se aceptó).
+
+1. Para cada prueba y cada paso $j$ con dato real, el error relativo al pronóstico:
+
+   $$e = \frac{real - pronóstico}{pronóstico}$$
+
+2. Se normaliza cada error por la raíz de su paso, $|e|/\sqrt{j}$, se ordenan de menor a mayor y la **escala** $S$ es el cuantil 80 %: el valor en la posición $\lceil 0.8\,N \rceil$ (contando desde 1).
+3. Semiancho de la semana $k$:
+
+   $$\text{semiancho}_k = S \cdot \tilde x_{T+k} \cdot \sqrt{k}$$
+   $$lower_k = \min\big(price_k,\ \text{redondeo}(\max(0,\ \tilde x_{T+k} - \text{semiancho}_k))\big)$$
+   $$upper_k = \max\big(price_k,\ \text{redondeo}(\tilde x_{T+k} + \text{semiancho}_k)\big)$$
+
+**Respaldo:** si hay menos de 8 errores o no hay backtest, se usa $S = 1.28 \cdot \sigma_{rel}$ (`Z80 = 1.28` y el error a 1 paso de Holt, 3.5), que supone errores normales.
+
+$k$ cuenta desde el último dato, incluido el `gap` si hay `asOf`. El factor $\sqrt{k}$ supone que la incertidumbre crece con la raíz del número de semanas. `lowerBound` y `upperBound` son los de la última semana del horizonte.
 
 ### 3.10 Redondeo comercial (`engine.ts`, `roundPrice`)
 
@@ -250,15 +306,19 @@ Todos los precios publicados se redondean al múltiplo más cercano de 50 pesos 
   Solo cuenta el valor al final del horizonte, no el camino intermedio.
 - **`expectedDate`:** vacía si la tendencia es `STABLE`. Si no, es la primera semana del horizonte cuyo precio redondeado ya alcanza o supera el umbral en la dirección de la tendencia frente a `currentPrice`. Si ninguna lo cumple, se usa la última semana.
 - **`peakPrice` / `peakDate`:** semana con el precio redondeado más alto dentro del horizonte; si hay empate, la primera. No compara contra el precio actual, así que en una tendencia a la baja el pico suele ser la primera semana.
-- **`confidence`:**
+- **`confidence`:** qué tan seguido acertó el motor la dirección (sube, baja o se mantiene) en las pruebas del backtest (`directionHits`). En cada prueba con al menos un paso con dato real se toma el **último** de esos pasos, $j^*$, y se compara, con el mismo umbral $u$:
 
-  $$c_0 = \begin{cases}\operatorname{clamp}(1 - 4\cdot MAPE,\ 0.2,\ 0.95) & \text{si hay backtest}\\ 0.3 & \text{si no}\end{cases}$$
+  $$\text{cambio real} = \frac{real_{o+j^*} - x_o}{x_o}\times 100, \qquad \text{cambio pronosticado} = \frac{\tilde x_{o+j^*} - x_o}{x_o}\times 100$$
+
+  La prueba es un acierto si los dos caen en la misma clase (`UP`, `DOWN` o `STABLE`). Con $A$ aciertos en $P$ pruebas:
+
+  $$c_0 = \begin{cases}\dfrac{A + 1}{P + 2} & \text{si } P \ge 6 \ (\texttt{MIN\_DIRECTION\_TESTS})\\[1ex] \operatorname{clamp}(1 - 4\cdot MAPE,\ 0.2,\ 0.5) & \text{si } P < 6 \text{ y hay backtest}\\[1ex] 0.3 & \text{si no hay backtest}\end{cases}$$
   $$c = c_0 \cdot \left(0.7 + 0.3\,\frac{n}{52}\right)\ \text{ solo si } n < 52$$
   $$confidence = \operatorname{redondeo}_{2}\big(\operatorname{clamp}(c,\ 0.2,\ 0.95)\big)$$
 
-  Ejemplos: un MAPE del 2 % da 0,92; uno del 5 % da 0,80; uno del 20 % o más da el mínimo, 0,2. Con 26 semanas, la confianza se multiplica por 0,85; con 8 semanas, por 0,746.
-- **`method`:** por ejemplo `ensemble(holt-damped 0.43, naive 0.35, linear 0.22)+estacional-mensual+paddy-lag4`. Muestra los pesos y qué componentes se activaron.
-- **`diagnostics`:** número de observaciones, semanas de historial `n`, `backtestMape` redondeado a 4 decimales y rezago del paddy.
+  El +1 y +2 (suavizado de Laplace) evitan que pocas pruebas den 0 % o 100 %. Con la API (12 semanas más el rezago del dato) y la serie mensual, el último paso con dato real suele estar a unos 3 meses del origen, así que la confianza dice qué tan seguido acierta la dirección a unos 3 meses. Ejemplo: 13 aciertos en 35 pruebas dan 14/37 = 0,38. Sin pruebas suficientes la confianza nunca pasa de 0,5.
+- **`method`:** por ejemplo `ensemble(naive 0.60, momentum 0.40)+estacional-mensual+paddy-lag4`. Lista solo los modelos con peso mayor que 0. `+estacional-mensual` indica que se calcularon índices estacionales (Holt y la regresión los usan), aunque el modelo estacional quede con peso 0.
+- **`diagnostics`:** número de observaciones, semanas de historial `n`, `backtestMape` y `naiveMape` redondeados a 4 decimales, `directionTests` (las pruebas $P$ usadas para la confianza) y rezago del paddy.
 
 ### 3.12 Frases para el tendero (`explain.ts`)
 
@@ -269,7 +329,7 @@ Son de 2 a 5 frases, armadas con los mismos números:
 3. **Paddy** (solo si se usó): cambio del paddy en las últimas $L$ semanas. Lo menciona como subida o bajada si es de al menos 1 %; si no, dice que está estable.
 4. **Conclusión:** tendencia y `changePct`. Agrega la `expectedDate` si es anterior al final del horizonte.
 5. **Pico:** se menciona si la tendencia no es `UP` pero el pico supera el umbral.
-6. **Advertencia:** aparece si la confianza es menor que 0,5. Atribuye la baja confianza a poco historial si $n < 52$, o a un precio muy cambiante en otro caso.
+6. **Advertencia:** aparece si la confianza es menor que 0,5 y todavía hay espacio (menos de 5 frases). Atribuye la baja confianza a poco historial si $n < 52$, o a un precio muy cambiante en otro caso. Con la confianza basada en aciertos de dirección, los productos del DANE hoy quedan por debajo de 0,5, así que esta frase sale casi siempre.
 
 ## 4. Tabla de constantes
 
@@ -285,20 +345,28 @@ Son de 2 a 5 frases, armadas con los mismos números:
 | Rejilla `phi` | 0,8; 0,85; 0,9; 0,95; 0,98 | `models.ts` |
 | Ventana de regresión (`LINEAR_WINDOW`) | 12 semanas | `models.ts` |
 | Nivel del modelo estacional | promedio de las últimas 4 semanas | `models.ts` |
-| Piso de cualquier pronóstico | 5 % del último precio | `models.ts` |
-| Backtest (`MIN_TRAIN`, `TARGET_WINDOWS`, `MAX_WINDOWS`) | 6, 10, 12 | `backtest.ts` |
-| Piso del MAPE para pesos | 0,0001 | `engine.ts` |
+| Datos reales mínimos para inercia (`MOMENTUM_MIN_OBS`) | 6 | `models.ts` |
+| Apagado de la inercia (φ) | autocorrelación de los cambios, entre 0 y 0,9 | `models.ts` |
+| Piso de Holt, estacional y regresión | 5 % del último precio | `models.ts` |
+| Backtest (`MIN_TRAIN`, `LOOKBACK_WEEKS`, `MAX_WINDOWS`) | 6, 156 semanas, 36 pruebas | `backtest.ts` |
+| Paso de los pesos (`WEIGHT_STEP`) | 0,1 | `backtest.ts` |
+| Modelos que siempre compiten (`BASE_MODELS`) | "no cambia" e inercia | `backtest.ts` |
+| Mejora para entrar (`MIN_GAIN_TO_ENTER`) | 5 % frente a "no cambia" | `backtest.ts` |
+| Mejora de la combinación (`MIN_GAIN_OVER_NAIVE`) | 5 % frente a "no cambia" | `backtest.ts` |
+| Mejora exigida al paddy (`MIN_LEAD_GAIN`) | 5 % frente a la combinación | `engine.ts` |
 | Rezago máximo del paddy (`MAX_LAG`) | 10 semanas | `lead.ts` |
 | Correlación mínima (`MIN_LAG_CORR`) | máx(0,3; 2,5/√parejas) | `lead.ts` |
 | Parejas mínimas por rezago (`MIN_LAG_PAIRS`) | 16 | `lead.ts` |
 | Rango de β del paddy | [0, 1] | `lead.ts` |
 | Peso máximo del ajuste del paddy | 0,8 | `lead.ts` |
 | Piso del ajuste del paddy | 50 % del pronóstico base | `lead.ts` |
-| z del intervalo (`Z80`) | 1,28 (80 %) | `engine.ts` |
+| Escala del rango | cuantil 80 % de \|error\|/√paso, con al menos 8 errores | `backtest.ts` |
+| Respaldo del rango (`Z80`) | 1,28 · σ de Holt | `engine.ts` |
+| Pruebas mínimas para la confianza (`MIN_DIRECTION_TESTS`) | 6 | `engine.ts` |
 | Horizonte | 1 a 52 en el motor; 2 a 26 (12 por defecto) en la API | `engine.ts`, `packages/shared/src/schemas.ts` |
 | Umbral de tendencia (`TREND_THRESHOLD_PCT`) | 2 % | `packages/shared/src/constants.ts` |
 | Redondeo | 50 pesos si es menor que 500.000; 1.000 pesos si no | `engine.ts` |
-| Confianza | 1 − 4·MAPE, entre 0,2 y 0,95; 0,3 sin backtest; factor 0,7 + 0,3·n/52 si n < 52 | `engine.ts` |
+| Confianza | (aciertos + 1)/(pruebas + 2) con 6 pruebas o más; si no, 1 − 4·MAPE entre 0,2 y 0,5, o 0,3 sin backtest; factor 0,7 + 0,3·n/52 si n < 52; tope final entre 0,2 y 0,95 | `engine.ts` |
 
 ## 5. Ejemplo numérico (ilustrativo)
 
@@ -306,37 +374,72 @@ Los números de entrada son inventados para mostrar el cálculo. Los resultados 
 
 Todos los montos están en pesos colombianos.
 
-**Situación:** un producto con 40 semanas continuas de historial. No hay estacionalidad porque tiene menos de 52 semanas, así que el segundo modelo es el ingenuo. El último precio es 160.000 y se pide un horizonte de 8 semanas.
+**Situación:** un producto con serie mensual de varios años, convertida a semanas, así que hay estacionalidad y el backtest tiene 35 pruebas. El último precio es 160.000 y el anterior dato mensual fue 157.000. Se pide un horizonte de 8 semanas desde el último dato (`gap` = 0, para simplificar).
 
-**1. Pronóstico de cada modelo a 8 semanas.**
+**1. MAPE de cada modelo en el backtest:** "no cambia" 2,6 %, inercia 2,5 %, Holt 3,4 %, estacional 3,3 %, regresión 4,1 %.
 
-- Holt eligió φ = 0,9 y terminó con nivel 160.400 y tendencia de 1.400 por semana. La suma 0,9 + 0,9² + … + 0,9⁸ da 5,1258, así que el pronóstico es 160.400 + 1.400 × 5,1258 = 167.576.
-- El ingenuo repite el último precio: 160.000.
-- La regresión de las últimas 12 semanas tiene pendiente de 900 por semana y valor ajustado actual de 160.600, así que da 160.600 + 8 × 900 = 167.800.
+**2. Quién entra.** El umbral de entrada es 0,95 × 2,6 % = 2,47 %. Holt, estacional y regresión no lo cumplen y quedan fuera. La inercia tampoco lo cumple sola, pero siempre compite.
 
-**2. Pesos.** Los MAPE del backtest fueron 2,0 % para Holt, 2,5 % para el ingenuo y 4,0 % para la regresión. Los inversos son 50, 40 y 25, que suman 115. Los pesos quedan en 0,435, 0,348 y 0,217.
+**3. Pesos.** Entre "no cambia" e inercia hay 11 combinaciones. Suponga que la mejor es 0,6 y 0,4, con MAPE de 2,4 %. Como 2,4 % ≤ 2,47 %, se acepta (mejora de 7,7 % sobre "no cambia"). Si la mejor hubiera dado 2,5 %, se usaría "no cambia" solo.
 
-**3. Combinación:** 0,435 × 167.576 + 0,348 × 160.000 + 0,217 × 167.800 ≈ 164.990.
+**4. Inercia a 8 semanas.** Último cambio $r = \ln(160.000/157.000) = 0,0189$. Suponga φ = 0,55 y espaciado de 4 semanas, así que $q = 8/4 = 2$:
 
-**4. Redondeo:** al múltiplo de 50 más cercano, `predictedPrice` queda en 165.000.
+$C_8 = 0,0189 × 0,55 × (1 − 0,55^2)/(1 − 0,55) = 0,0189 × 0,8525 = 0,0161$, y el pronóstico es 160.000 × e^0,0161 ≈ 162.603.
 
-**5. Cambio y tendencia:** (165.000 − 160.000) / 160.000 = 3,13 %. Como supera el 2 %, la tendencia es `UP`. Si la senda combinada pasa de 163.200 (2 % sobre 160.000) en la semana 4, esa semana es la `expectedDate`.
+**5. Combinación:** 0,6 × 160.000 + 0,4 × 162.603 ≈ 161.041. Redondeado al múltiplo de 50 más cercano, `predictedPrice` queda en 161.050.
 
-**6. Intervalo:** con σ_rel = 1,5 %, el semiancho es 1,28 × 0,015 × 164.990 × √8 ≈ 8.960. El rango de la semana 8 va de 156.050 a 173.950.
+**6. Cambio y tendencia:** (161.050 − 160.000) / 160.000 = 0,66 %. Como no llega al 2 %, la tendencia es `STABLE` y no hay `expectedDate`.
 
-**7. Confianza:** el MAPE de la combinación en el backtest fue 1,8 %. Entonces 1 − 4 × 0,018 = 0,928. Por tener menos de 52 semanas se multiplica por 0,7 + 0,3 × 40/52 = 0,931, lo que da 0,86.
+**7. Rango:** con escala del backtest S = 0,028, el semiancho de la semana 8 es 0,028 × 161.041 × √8 ≈ 12.754. El rango va de 148.300 a 173.800.
 
-**8. Si además se acepta el paddy:** suponga rezago L = 4, correlación 0,55 y β del paddy 0,40, y que el paddy subió 3 % hace 3 semanas, que es la semana que corresponde a k = 1. El precio implícito queda en 160.000 × (1 + 0,40 × 0,03) = 161.920. Si la combinación para la semana 1 era 160.700, el desvío es 0,55 × (161.920 − 160.700) = 671 y el pronóstico de esa semana pasa a 161.371 antes de redondear. Este paso solo se aplica si mejora el MAPE del backtest.
+**8. Confianza:** en 13 de las 35 pruebas acertó la dirección. Entonces (13 + 1)/(35 + 2) = 0,38. Como hay más de 52 semanas, no hay castigo.
 
-## 6. Limitaciones
+**9. Si además se acepta el paddy:** suponga rezago L = 4, correlación 0,55 y β del paddy 0,40, y que el paddy subió 3 % hace 3 semanas, que es la semana que corresponde a k = 1. El precio implícito queda en 160.000 × (1 + 0,40 × 0,03) = 161.920. La combinación para la semana 1 es 0,6 × 160.000 + 0,4 × 160.515 ≈ 160.206, así que el desvío es 0,55 × (161.920 − 160.206) ≈ 943 y el pronóstico de esa semana pasa a 161.149 antes de redondear. Este paso solo se aplica si el MAPE del backtest baja de 2,4 % a menos de 0,95 × 2,4 % = 2,28 %.
 
+## 6. Resultados con datos reales (DANE-SIPSA, 2013–2026)
+
+**Cómo se mide** (`npm run forecast:evaluate`, `apps/api/src/scripts/evaluate-forecasts.ts`). El script hace un examen mes a mes con los precios cargados en la base:
+
+1. Se para en cada dato de los últimos 3 años (menos el último), con `asOf` igual a la fecha de ese dato y el paddy cortado en esa misma fecha.
+2. Corre el motor completo con un horizonte de 14 semanas, usando solo lo que se sabía entonces. La elección de pesos, el filtro del paddy y la escala del rango también salen solo de ese pasado.
+3. Compara contra los 3 datos siguientes (+1, +2 y +3; con la serie del DANE, +1, +2 y +3 meses), tomando la semana pronosticada más cercana a la fecha del dato (a no más de 7 días).
+4. Reporta, por plazo: el error medio $|pronóstico - real|/real$, el mismo error para "no cambia" (el precio del origen), los aciertos de dirección con umbral del 2 % (y, para comparar, cuántas veces "no cambia" acierta, que es cuántas veces el precio real quedó estable) y cuántas veces el precio real cayó dentro del rango de 80 %.
+
+También imprime la predicción de hoy de cada producto, con su método y su confianza. El argumento opcional (`npm run forecast:evaluate -- 8`) cambia solo el horizonte de esa predicción de hoy; el examen usa siempre 14 semanas.
+
+**Resultados** sobre la serie mensual del DANE (35, 34 y 33 pruebas a +1, +2 y +3 meses):
+
+| Producto | Plazo | Error del motor | Error de "no cambia" | Rango de 80 % acertó |
+| --- | --- | --- | --- | --- |
+| Arroz blanco (bulto) | +1 mes | 1,4 % | 1,4 % | 91 % |
+| | +2 meses | 2,5 % | 2,6 % | 85 % |
+| | +3 meses | 3,3 % | 3,6 % | 82 % |
+| Arroz blanco empacado | +1 mes | 1,4 % | 1,4 % | 91 % |
+| | +2 meses | 2,4 % | 2,3 % | 85 % |
+| | +3 meses | 2,8 % | 2,8 % | 79 % |
+| Paddy verde | +1 mes | 2,2 % | 2,1 % | 86 % |
+| | +2 meses | 3,9 % | 3,7 % | 82 % |
+| | +3 meses | 5,2 % | 4,9 % | 73 % |
+
+Lectura: en arroz blanco el motor mejora un poco a "no cambia" a 2 y 3 meses; en el empacado lo iguala; en el paddy queda levemente peor. Que en el backtest interno el motor nunca quede peor que "no cambia" no garantiza lo mismo fuera de él: la elección de pesos se hace con datos pasados y el mercado siguiente puede comportarse distinto. El rango de 80 % cubre entre 79 % y 91 % en los dos arroces blancos; en el paddy a 3 meses se queda corto (73 %).
+
+**Qué mostraron estos datos y por qué el motor está armado así:**
+
+- Los cambios mensuales tienen inercia: la autocorrelación a 1 mes de los cambios está cerca de 0,55–0,60. De ahí el modelo de inercia.
+- El cambio del paddy del mes anterior se correlaciona 0,60 con el del arroz blanco. De ahí el ajuste por paddy, que aun así solo se usa si baja el error.
+- La estacionalidad promedio de 2013–2022 empeoró las predicciones de 2023–2026: el patrón por mes no fue estable.
+- Holt, estacional y regresión, cada uno solo, quedaron peor que "no cambia". Por ejemplo, en arroz blanco a 3 meses: Holt 5,0 %, estacional 4,9 % y regresión 6,2 %, contra 3,6 % de "no cambia". Por eso el motor los deja fuera salvo que demuestren una mejora del 5 % en las pruebas.
+
+## 7. Limitaciones
+
+- **Poca ventaja sobre "no cambia".** Con los datos del DANE, el motor hoy apenas iguala o mejora levemente a "el precio no cambia" (sección 6). Su valor principal está en el rango calibrado con errores reales y en la señal de inercia, no en acertar el precio exacto.
 - **Pocas variables.** El modelo solo ve el historial del propio producto y, si sirve, el del paddy. No recibe clima, importaciones, tasa de cambio, costos de transporte, decisiones de política ni noticias. Un choque que no se haya visto antes en la serie no se anticipa.
-- **La estacionalidad necesita mucho historial.** Hace falta más de un año continuo, y en la práctica entre 60 y 64 semanas, para que se active. Con dos años, cada índice mensual sale de pocos datos. Además, los índices son fijos: si la cosecha se adelanta o se atrasa un año, el modelo no lo nota. Cada índice está limitado a ±30 %.
-- **Un hueco de 5 semanas borra el pasado.** Todo lo anterior a ese hueco se descarta. Las semanas interpoladas cuentan como datos reales.
-- **El MAPE reportado es optimista.** Los pesos y la decisión de usar el paddy se eligen con el mismo backtest que luego se reporta. El rezago, la correlación y la β del paddy se estiman con toda la historia, incluidas las semanas del backtest. Con series cortas (menos de $H + 15$ semanas), el backtest mide un horizonte más corto que el pedido. Hay a lo sumo 12 ventanas, todas recientes. El script `apps/api/src/scripts/evaluate-forecasts.ts` da una medida más honesta: corta los datos H semanas antes y compara a ciegas.
-- **El intervalo es aproximado.** Usa solo el error a 1 paso de Holt, supone errores normales que crecen con $\sqrt{k}$ y no incluye la incertidumbre de los otros modelos ni la del paddy. No está calibrado contra el backtest, así que el 80 % es nominal.
-- **La confianza es una regla práctica.** Es una transformación lineal del MAPE con topes, no una probabilidad.
-- **La tendencia se frena.** Holt amortiguado y la ventana de 12 semanas tienden a suavizar. Sin estacionalidad ni paddy, el modelo no anticipa cambios de dirección; solo prolonga, frenándolo, lo que viene pasando.
-- **El paddy tiene un uso limitado.** Solo se usa una relación positiva, con rezago de 1 a 10 semanas y β ≤ 1. Solo aprovecha cambios del paddy que ya ocurrieron, y después del rezago el ajuste queda fijo. Se usa una sola serie de paddy: el primer producto de categoría `PADDY`.
+- **La estacionalidad necesita mucho historial y no fue estable.** Hace falta más de un año continuo, y en la práctica entre 60 y 64 semanas, para que se active. Los índices son fijos y salen de toda la historia: si la cosecha se adelanta o se atrasa, el modelo no lo nota. Con los datos del DANE, el patrón de 2013–2022 no sirvió para 2023–2026; por eso el modelo estacional solo entra si mejora a "no cambia". Holt y la regresión sí usan la serie desestacionalizada siempre que haya índices. Cada índice está limitado a ±30 %.
+- **Un hueco de 5 semanas borra el pasado.** Todo lo anterior a ese hueco se descarta. Las semanas interpoladas no cuentan en el backtest ni en la inercia, pero sí en la estacionalidad, Holt, la regresión y el paddy; con datos mensuales, la regresión de 12 semanas se apoya en unos 3 datos reales.
+- **El MAPE reportado es optimista.** Qué modelos entran, sus pesos y la decisión de usar el paddy se eligen con el mismo backtest que luego se reporta. El rezago, la correlación y la β del paddy se estiman con toda la historia, incluidas las semanas del backtest. Hay a lo sumo 36 pruebas, todas de los últimos ~3 años. El examen de `npm run forecast:evaluate` (sección 6) da una medida más honesta, aunque supone que cada dato se conocía en su propia fecha; en la práctica el DANE publica con rezago.
+- **El rango es empírico, pero no exacto.** Se calibra con el cuantil 80 % de los errores del backtest, todos los plazos mezclados bajo el supuesto de que el error crece con $\sqrt{k}$, y con las mismas pruebas que eligieron los pesos. En el examen mes a mes cubrió entre 73 % y 91 %. Con menos de 8 errores se usa el respaldo de Holt, que supone errores normales y es solo nominal.
+- **Qué significa la confianza.** Es la tasa con que el motor acertó si el precio subía, bajaba o se mantenía, medida en el último dato real de cada prueba; con la API eso es a unos 3 meses. Hoy da entre 29 % y 42 % para los productos del DANE. No es la probabilidad de que el precio llegue al valor mostrado. Con unas 35 pruebas, esa tasa tiene un margen de unos ±8 puntos.
+- **La tendencia se frena.** "No cambia" e inercia, los modelos que más pesan con los datos reales, no anticipan cambios de dirección: la inercia prolonga el último cambio y lo apaga en pocos meses. Holt amortiguado y la regresión, cuando entran, también suavizan.
+- **El paddy tiene un uso limitado.** Solo se usa una relación positiva, con rezago de 1 a 10 semanas y β ≤ 1, y solo si baja el error al menos un 5 %. Solo aprovecha cambios del paddy que ya ocurrieron, y después del rezago el ajuste queda fijo. Se usa una sola serie de paddy: el primer producto de categoría `PADDY`.
 - **La tendencia mira solo el final.** `trend` y `changePct` comparan el precio actual con el de la última semana. Un precio que sube y vuelve a bajar dentro del horizonte puede salir `STABLE`; para eso existe la frase del pico. El redondeo a 50 o 1.000 pesos puede mover `changePct` unas centésimas cerca del umbral del 2 %.
 - **El administrador tiene la última palabra.** Puede editar el precio esperado antes de publicar. El valor original del modelo se guarda aparte (ver `docs/tecnico/arquitectura.md`).

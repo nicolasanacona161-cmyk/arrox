@@ -34,7 +34,7 @@ export interface ProductForecast {
   trend: Trend;
   /** Primera semana en que el cambio acumulado supera el umbral. */
   expectedDate: string | null;
-  /** 0..1, derivada del error del backtest. */
+  /** 0..1: tasa de acierto de dirección en el backtest (suavizada con Laplace). */
   confidence: number;
   lowerBound: number;
   upperBound: number;
