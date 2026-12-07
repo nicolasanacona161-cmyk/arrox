@@ -189,6 +189,15 @@ async function main() {
   });
   console.log("Tendero de prueba:", tendero.email);
 
+  const reference = await prisma.product.findFirst({ where: { isReference: true }, select: { id: true } });
+  if (reference) {
+    await prisma.priceAlert.upsert({
+      where: { userId_productId: { userId: tendero.id, productId: reference.id } },
+      update: {},
+      create: { userId: tendero.id, productId: reference.id },
+    });
+  }
+
   // Historial simulado: 104 semanas hasta la semana actual.
   const products = await prisma.product.findMany();
   const lastMonday = mondayOf(now);

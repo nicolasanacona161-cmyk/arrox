@@ -65,3 +65,9 @@ export const TREND_THRESHOLD_PCT = 2;
 
 export const DISCLAIMER =
   "Las predicciones son estimaciones basadas en datos históricos y análisis de mercado. No son una garantía del precio futuro.";
+
+/** Umbrales que el tendero puede escoger para sus alarmas de precio (en %). */
+export const ALERT_THRESHOLDS = [2, 3, 5, 10] as const;
+export const DEFAULT_ALERT_THRESHOLD = 3;
+/** Un precio cargado con fecha más vieja que esto no dispara alarmas (cargas de históricos). */
+export const ALERT_MAX_PRICE_AGE_DAYS = 14;

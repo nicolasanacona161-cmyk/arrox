@@ -17,6 +17,8 @@ import type {
   Paginated,
   PaymentDTO,
   PaymentStatus,
+  PriceAlertDTO,
+  PriceAlertInput,
   PriceEntryDTO,
   PricePointDTO,
   ProductDTO,
@@ -184,6 +186,7 @@ export function safeNext(next: string | null | undefined, fallback: string): str
 
 const post = <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body });
 const patch = <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body });
+const put = <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body });
 const del = <T>(path: string) => request<T>(path, { method: "DELETE" });
 const enc = encodeURIComponent;
 
@@ -222,6 +225,8 @@ export const api = {
   notifications: () => request<NotificationDTO[]>("/notifications"),
   readNotification: (id: string) => post<void>(`/notifications/${enc(id)}/read`),
   readAllNotifications: () => post<void>("/notifications/read-all"),
+  alerts: () => request<PriceAlertDTO[]>("/alerts"),
+  saveAlert: (productId: string, input: PriceAlertInput) => put<PriceAlertDTO[]>(`/alerts/${enc(productId)}`, input),
 
   subscription: () => request<SubscriptionDTO>("/billing/subscription"),
   wompiConfig: () => request<WompiConfigDTO>("/billing/wompi/config"),
@@ -241,7 +246,8 @@ export const api = {
     prices: (productId: string, from?: string, to?: string) =>
       request<PriceEntryDTO[]>("/admin/prices", { query: { productId, from, to } }),
     priceGrid: (weeks = 12) => request<PriceGridDTO>("/admin/prices/grid", { query: { weeks } }),
-    bulkPrices: (input: BulkPricesInput) => post<{ created: number; updated: number }>("/admin/prices/bulk", input),
+    bulkPrices: (input: BulkPricesInput) =>
+      post<{ created: number; updated: number; alertsSent: number }>("/admin/prices/bulk", input),
     deletePrice: (id: string) => del<void>(`/admin/prices/${enc(id)}`),
     generateForecast: (input: GenerateForecastInput) => post<ForecastDTO>("/admin/forecasts/generate", input),
     forecasts: (status?: ForecastStatus) => request<ForecastDTO[]>("/admin/forecasts", { query: { status } }),

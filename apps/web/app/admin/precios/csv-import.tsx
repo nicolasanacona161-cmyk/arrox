@@ -70,12 +70,17 @@ export function CsvImport({ products, onImported }: { products: ProductDTO[]; on
       }));
       let created = 0;
       let updated = 0;
+      let alertsSent = 0;
       for (let i = 0; i < entries.length; i += 2000) {
         const r = await api.admin.bulkPrices({ entries: entries.slice(i, i + 2000) });
         created += r.created;
         updated += r.updated;
+        alertsSent += r.alertsSent;
       }
-      setResult({ tone: "exito", text: `Importado: ${created} nuevos y ${updated} actualizados.` });
+      setResult({
+        tone: "exito",
+        text: `Importado: ${created} nuevos y ${updated} actualizados.${alertText(alertsSent)}`,
+      });
       setText("");
       await onImported();
     } catch (err) {
@@ -186,4 +191,9 @@ export function CsvImport({ products, onImported }: { products: ProductDTO[]; on
       </section>
     </div>
   );
+}
+
+export function alertText(n: number): string {
+  if (n === 0) return "";
+  return n === 1 ? " Se envió 1 alarma de precio." : ` Se enviaron ${n} alarmas de precio.`;
 }

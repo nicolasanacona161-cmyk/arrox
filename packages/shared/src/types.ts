@@ -161,7 +161,7 @@ export interface TeaserDTO {
 
 export interface NotificationDTO {
   id: string;
-  type: "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "BILLING" | "SYSTEM";
+  type: "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "PRICE_ALERT" | "BILLING" | "SYSTEM";
   title: string;
   body: string;
   link: string | null;
@@ -221,4 +221,11 @@ export interface AuditLogDTO {
   data: unknown;
   createdAt: string;
   actor: { id: string; name: string } | null;
+}
+
+export interface PriceAlertDTO {
+  product: ProductDTO;
+  /** null cuando el tendero aún no ha configurado este producto. */
+  alert: { active: boolean; thresholdPct: number; onDrop: boolean } | null;
+  latestPrice: number | null;
 }

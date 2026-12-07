@@ -1,6 +1,6 @@
 export type ChannelName = "IN_APP" | "WHATSAPP" | "EMAIL";
 
-export type NotificationKind = "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "BILLING" | "SYSTEM";
+export type NotificationKind = "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "PRICE_ALERT" | "BILLING" | "SYSTEM";
 
 export interface TemplateRef {
   name: string;

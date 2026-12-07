@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChartLine, CheckCheck, CreditCard, Info, Tag } from "lucide-react";
+import { Bell, BellRing, ChartLine, CheckCheck, CreditCard, Info, Tag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { NotificationDTO } from "@arrox/shared";
@@ -14,6 +14,7 @@ import { useApi } from "@/lib/use-api";
 const ICON: Record<NotificationDTO["type"], typeof Bell> = {
   FORECAST_PUBLISHED: ChartLine,
   PRICE_UPDATE: Tag,
+  PRICE_ALERT: BellRing,
   BILLING: CreditCard,
   SYSTEM: Info,
 };
@@ -68,11 +69,16 @@ export default function NotificacionesPage() {
   return (
     <>
       <PageTitle kicker="Avisos" title="Notificaciones">
-        {unread > 0 && (
-          <button type="button" onClick={markAll} disabled={busy} className="btn btn-suave btn-sm">
-            <CheckCheck aria-hidden="true" className="size-4" /> Marcar todas como leídas
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/panel/alarmas" className="btn btn-suave btn-sm">
+            <BellRing aria-hidden="true" className="size-4" /> Alarmas de precio
+          </Link>
+          {unread > 0 && (
+            <button type="button" onClick={markAll} disabled={busy} className="btn btn-suave btn-sm">
+              <CheckCheck aria-hidden="true" className="size-4" /> Marcar todas como leídas
+            </button>
+          )}
+        </div>
       </PageTitle>
       {error && (
         <Notice tone="error" className="mb-4">
@@ -85,7 +91,8 @@ export default function NotificacionesPage() {
         <ErrorState error={q.error} onRetry={q.reload} />
       ) : !q.data?.length ? (
         <EmptyState title="No tienes avisos" icon={<Bell className="size-7" />}>
-          Aquí te avisaremos cuando salga una predicción nueva o haya novedades con tu suscripción.
+          Aquí te avisaremos cuando salga una predicción nueva, cuando suene una de tus alarmas de precio o haya
+          novedades con tu suscripción.
         </EmptyState>
       ) : (
         <ul className="space-y-2.5">
@@ -97,7 +104,11 @@ export default function NotificacionesPage() {
                 <span
                   className={cx(
                     "grid size-11 shrink-0 place-items-center rounded-2xl",
-                    n.readAt ? "bg-papel-2 text-tinta-3" : "bg-arrozal text-espiga-2",
+                    n.readAt
+                      ? "bg-papel-2 text-tinta-3"
+                      : n.type === "PRICE_ALERT"
+                        ? "bg-sube text-white"
+                        : "bg-arrozal text-espiga-2",
                   )}
                 >
                   <Icon aria-hidden="true" className="size-5" />

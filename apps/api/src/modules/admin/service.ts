@@ -15,7 +15,9 @@ import { audit } from "../../lib/audit";
 import { addDays, DAY_MS, maxDate, mondayOf, parseIsoDate, toIsoDate, todayIsoDate } from "../../lib/dates";
 import { badRequest } from "../../lib/errors";
 import { toPriceEntryDTO, toProductDTO, toSubscriptionDTO, toUserDTO } from "../../lib/mappers";
+import { logger } from "../../lib/logger";
 import { notifyInApp } from "../../services/notify";
+import { latestPriceMoves, sendPriceAlerts } from "../alerts/service";
 import { ensurePlan } from "../billing/service";
 
 export async function adminStats(): Promise<AdminStatsDTO> {
@@ -57,7 +59,7 @@ export async function adminStats(): Promise<AdminStatsDTO> {
 export async function bulkUpsertPrices(
   req: Request,
   input: BulkPricesInput,
-): Promise<{ created: number; updated: number }> {
+): Promise<{ created: number; updated: number; alertsSent: number }> {
   // Una misma (producto, fecha) repetida en el lote: gana la última.
   const unique = new Map<string, BulkPricesInput["entries"][number]>();
   for (const e of input.entries) unique.set(`${e.productId}|${e.date}`, e);
@@ -74,7 +76,7 @@ export async function bulkUpsertPrices(
     throw badRequest("No se pueden cargar precios con fecha futura", { dates: future.map((e) => e.date) });
 
   const actorId = req.auth?.user.id ?? null;
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (tx) => {
       const existing = await tx.priceEntry.findMany({
         where: { OR: entries.map((e) => ({ productId: e.productId, date: parseIsoDate(e.date) })) },
@@ -120,6 +122,15 @@ export async function bulkUpsertPrices(
     },
     { timeout: 60_000 },
   );
+
+  // Las alarmas no deben tumbar la carga: los precios ya quedaron guardados.
+  let alertsSent = 0;
+  try {
+    alertsSent = await sendPriceAlerts(await latestPriceMoves(entries));
+  } catch (err) {
+    logger.error({ err }, "no se pudieron enviar las alarmas de precio");
+  }
+  return { ...result, alertsSent };
 }
 
 export async function priceGrid(weeks: number): Promise<{

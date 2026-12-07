@@ -60,7 +60,7 @@ describe("admin", () => {
       entries: dates.map((date, i) => ({ productId, date, priceCop: 150_000 + i * 1000, source: "Prueba" })),
     });
     assert.equal(first.status, 200);
-    assert.deepEqual(first.body, { created: 3, updated: 0 });
+    assert.deepEqual(first.body, { created: 3, updated: 0, alertsSent: 0 });
 
     const second = await admin.post("/admin/prices/bulk", {
       entries: [
@@ -68,7 +68,7 @@ describe("admin", () => {
         { productId, date: addIsoDays(dates[2]!, -7), priceCop: 149_000 },
       ],
     });
-    assert.deepEqual(second.body, { created: 1, updated: 1 });
+    assert.deepEqual(second.body, { created: 1, updated: 1, alertsSent: 0 });
 
     const list = await admin.get(`/admin/prices?productId=${productId}`);
     assert.equal(list.body.length, 4);
@@ -177,9 +177,10 @@ describe("admin", () => {
     );
     assert.equal((await tendero.client.get(`/forecasts/${forecast.id}`)).status, 200);
 
+    // WhatsApp apagado: el aviso de la predicción (y la alarma de referencia, si sonó) quedan SKIPPED.
     const outbound = await prisma.outboundMessage.findMany({ where: { userId: tendero.userId } });
-    assert.equal(outbound.length, 1);
-    assert.equal(outbound[0]!.status, "SKIPPED");
+    assert.ok(outbound.some((o) => o.template === "arrox_nueva_prediccion"));
+    assert.ok(outbound.every((o) => o.status === "SKIPPED"));
 
     const actions = (
       await prisma.auditLog.findMany({ where: { entity: "Forecast", entityId: forecast.id }, select: { action: true } })

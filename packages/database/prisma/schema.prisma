@@ -36,6 +36,7 @@ model User {
   paymentSources  PaymentSource[]
   payments        Payment[]
   notifications   Notification[]
+  priceAlerts     PriceAlert[]
   outboundMessages OutboundMessage[]
   priceEntries    PriceEntry[]       @relation("PriceCreatedBy")
   forecastsCreated  Forecast[]       @relation("ForecastCreatedBy")
@@ -212,6 +213,7 @@ model Product {
 
   prices        PriceEntry[]
   forecastItems ForecastItem[]
+  priceAlerts   PriceAlert[]
 }
 
 /// Precio nacional cargado manualmente por el admin. Un precio por producto y fecha.
@@ -302,6 +304,7 @@ model ForecastItem {
 enum NotificationType {
   FORECAST_PUBLISHED
   PRICE_UPDATE
+  PRICE_ALERT
   BILLING
   SYSTEM
 }
@@ -319,6 +322,26 @@ model Notification {
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt, createdAt])
+}
+
+/// Alarma de un tendero sobre un producto: avisa cuando el precio cargado o la predicción
+/// publicada se mueve al menos thresholdPct. lastPriceDate y lastForecastId evitan avisar dos veces.
+model PriceAlert {
+  id             String    @id @default(cuid())
+  userId         String
+  productId      String
+  thresholdPct   Int       @default(3)
+  onDrop         Boolean   @default(false)
+  active         Boolean   @default(true)
+  lastPriceDate  DateTime? @db.Date
+  lastForecastId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, active])
 }
 
 enum OutboundChannel {

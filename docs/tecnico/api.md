@@ -51,6 +51,17 @@ Si este documento y el código difieren, gana `@arrox/shared`.
 | POST | `/notifications/:id/read` | auth | 204 |
 | POST | `/notifications/read-all` | auth | 204 |
 
+## Alarmas de precio
+| GET | `/alerts` | auth | `PriceAlertDTO[]`: cada producto activo con la alarma del usuario (o `null`) y su último precio |
+|---|---|---|---|
+| PUT | `/alerts/:productId` | auth | Body `priceAlertSchema` (`active`, `thresholdPct` 1–50, `onDrop`). Devuelve la lista actualizada |
+
+Una alarma suena (notificación `PRICE_ALERT` y mensaje en la cola de WhatsApp) en dos casos, solo para usuarios con acceso:
+- Al cargar precios: si el precio nuevo es el último del producto, tiene menos de 14 días y se movió al menos `thresholdPct` frente al anterior. `lastPriceDate` evita repetirla al corregir el mismo precio.
+- Al publicar una predicción: si su `changePct` para el producto supera el umbral. `lastForecastId` evita repetirla.
+
+Las bajadas solo avisan si `onDrop` es `true`. Cada tendero nuevo arranca con una alarma del 3 % sobre el producto de referencia.
+
 ## Facturación (Wompi)
 | Método | Ruta | Acceso | Entrada | Respuesta |
 |---|---|---|---|---|
@@ -76,7 +87,7 @@ Si este documento y el código difieren, gana `@arrox/shared`.
 | PATCH | `/admin/products/:id` | `productSchema.partial()` | `ProductDTO` |
 | GET | `/admin/prices?productId=&from=&to=` | — | `PriceEntryDTO[]` |
 | GET | `/admin/prices/grid?weeks=12` | — | `{ dates: string[], products: ProductDTO[], cells: Record<productId, Record<date, PriceEntryDTO>> }` para la tabla de carga |
-| POST | `/admin/prices/bulk` | `bulkPricesSchema` | `{ created: number, updated: number }` (upsert por producto+fecha, auditado) |
+| POST | `/admin/prices/bulk` | `bulkPricesSchema` | `{ created, updated, alertsSent }` (upsert por producto+fecha, auditado; `alertsSent` = tenderos avisados por alarmas) |
 | DELETE | `/admin/prices/:id` | — | 204 |
 | POST | `/admin/forecasts/generate` | `generateForecastSchema` | `ForecastDTO` DRAFT (usa `@arrox/prediction`; paddy como indicador adelantado; productos con < 8 semanas se omiten y se informan en `summary`) |
 | GET | `/admin/forecasts?status=` | — | `ForecastDTO[]` |

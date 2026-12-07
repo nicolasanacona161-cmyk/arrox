@@ -16,6 +16,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { DIAGNOSTIC_PREFIX, forecastInclude, toForecastDTO } from "../../lib/mappers";
 import { enqueueForecastWhatsApp, inAppChannel } from "../../services/notify";
+import { sendForecastAlerts } from "../alerts/service";
 
 const UNIT_NOUN: Record<Product["unit"], string> = {
   BULTO_50KG: "El bulto de",
@@ -386,6 +387,13 @@ export async function publishForecast(req: Request, id: string): Promise<Forecas
       tx,
     );
   });
+
+  try {
+    const alerts = await sendForecastAlerts(id);
+    if (alerts > 0) logger.info({ forecastId: id, alerts }, "alarmas de predicción enviadas");
+  } catch (err) {
+    logger.error({ err, forecastId: id }, "no se pudieron enviar las alarmas de predicción");
+  }
 
   try {
     const outbound = await enqueueForecastWhatsApp(recipients, f.headline);

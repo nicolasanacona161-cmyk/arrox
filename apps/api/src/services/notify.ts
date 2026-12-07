@@ -2,7 +2,7 @@ import { prisma, Prisma } from "@arrox/database";
 import {
   InAppChannel,
   WhatsAppCloudChannel,
-  forecastTemplateParams,
+  templateParams,
   whatsappConfigFromEnv,
   type NotificationMessage,
 } from "@arrox/notifications";
@@ -38,21 +38,33 @@ export async function notifyInApp(msg: NotificationMessage, db: Db = prisma): Pr
   }
 }
 
-export async function enqueueForecastWhatsApp(
-  users: { id: string; name: string; phone: string; whatsappOptIn: boolean }[],
-  headline: string,
+type WhatsAppRecipient = { id: string; name: string; phone: string; whatsappOptIn: boolean };
+
+export function enqueueForecastWhatsApp(users: WhatsAppRecipient[], headline: string) {
+  return enqueueWhatsApp(
+    users.map((user) => ({ user, text: headline })),
+    whatsappConfigFromEnv().forecastTemplate,
+  );
+}
+
+export function enqueuePriceAlertWhatsApp(messages: { user: WhatsAppRecipient; text: string }[]) {
+  return enqueueWhatsApp(messages, whatsappConfigFromEnv().priceAlertTemplate);
+}
+
+/** Deja los mensajes en la cola de salida; el job de outbound los envía cuando WhatsApp esté activo. */
+async function enqueueWhatsApp(
+  messages: { user: WhatsAppRecipient; text: string }[],
+  template: string,
 ): Promise<{ queued: number; skipped: number }> {
-  const channel = whatsappChannel();
-  const channelReason = channel.skipReason();
-  const template = whatsappConfigFromEnv().forecastTemplate;
-  const data = users.map((u) => {
+  const channelReason = whatsappChannel().skipReason();
+  const data = messages.map(({ user: u, text }) => {
     const reason = channelReason ?? (u.whatsappOptIn ? null : "El usuario no aceptó recibir WhatsApp (sin opt-in)");
     return {
       userId: u.id,
       channel: "WHATSAPP" as const,
       to: u.phone,
       template,
-      payload: { bodyParams: forecastTemplateParams(u.name, headline) } as Prisma.InputJsonValue,
+      payload: { bodyParams: templateParams(u.name, text) } as Prisma.InputJsonValue,
       status: reason ? ("SKIPPED" as const) : ("QUEUED" as const),
       error: reason,
     };

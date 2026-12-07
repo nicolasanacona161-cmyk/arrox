@@ -24,6 +24,9 @@ encola un `OutboundMessage` (canal WHATSAPP). Con el canal apagado, o si el usua
    `WHATSAPP_TEMPLATE_FORECAST` (por defecto `arrox_nueva_prediccion`) y dos variables en el cuerpo:
    `{{1}}` = nombre del tendero, `{{2}}` = titular de la predicción. Ejemplo:
    > Hola {{1}}, hay una nueva predicción del precio del arroz en Arrox: {{2}}. Entra a tu panel para ver el detalle.
+   Las alarmas de precio usan una segunda plantilla, `WHATSAPP_TEMPLATE_PRICE_ALERT` (por defecto
+   `arrox_alarma_precio`), con las mismas dos variables: `{{1}}` = nombre, `{{2}}` = el movimiento. Ejemplo:
+   > Hola {{1}}, alarma de Arrox: {{2}}. Revisa tu panel antes de hacer el pedido.
    Si el idioma aprobado no es `es_CO`, definir `WHATSAPP_TEMPLATE_LANGUAGE` (ej. `es`).
 5. **Opt-in explícito del usuario**: el tendero debe activar `whatsappOptIn` en su perfil
    (`PATCH /api/v1/me`), con texto claro sobre qué mensajes recibirá (Ley 1581 de 2012 y política de

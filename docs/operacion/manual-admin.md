@@ -8,6 +8,7 @@
    - Si tienes los datos en Excel, usa **Importar CSV** con columnas `fecha,slug,precio` (ej. `2026-12-07,blanco-corriente-bulto,161500`).
    - Anota la fuente (molino, mayorista, Fedearroz, SIPSA) cuando la tengas: sirve para auditar después.
    - Carga también el **paddy verde**: el motor lo usa como señal adelantada del precio al consumidor.
+   - Al guardar, las **alarmas de precio** de los tenderos suenan solas si el último precio se movió más que el umbral de cada uno; el mensaje de confirmación dice a cuántos se avisó. Corregir el mismo precio no vuelve a avisar, así que revisa antes de guardar.
 
 2. **Generar la predicción** — `/admin/predicciones` → *Generar predicción* (horizonte sugerido: 12 semanas).
 
@@ -18,6 +19,7 @@
 
 4. **Aprobar** y luego **Publicar**. Al publicar:
    - Todos los tenderos con acceso reciben la notificación dentro de la página.
+   - Quienes tienen alarma en un producto que la predicción ve subir más que su umbral reciben además una alarma anticipada ("compra antes de la subida").
    - La predicción anterior queda archivada en el historial.
 
 > Nunca publiques sin revisar. Las predicciones son estimaciones y la página lo dice; aun así, la confianza de los tenderos depende de que lo publicado sea sensato.

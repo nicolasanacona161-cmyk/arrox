@@ -20,7 +20,7 @@ export class NotificationDispatcher {
   }
 }
 
-export function forecastTemplateParams(userName: string, headline: string): string[] {
+export function templateParams(userName: string, text: string): string[] {
   const firstName = userName.trim().split(/\s+/)[0] ?? userName;
-  return [firstName, headline];
+  return [firstName, text];
 }

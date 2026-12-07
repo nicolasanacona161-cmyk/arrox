@@ -120,8 +120,8 @@ export default function PerfilPage() {
                 </span>
               </span>
               <span className="mt-1 block text-sm text-tinta-2">
-                Cuando activemos este canal te escribiremos al {u.phone} solo con predicciones nuevas. Puedes quitarlo
-                cuando quieras.
+                Cuando activemos este canal te escribiremos al {u.phone} con predicciones nuevas y tus alarmas de
+                precio. Puedes quitarlo cuando quieras.
               </span>
             </span>
           </label>

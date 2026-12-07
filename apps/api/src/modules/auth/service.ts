@@ -28,6 +28,10 @@ export async function registerUser(input: RegisterInput): Promise<User> {
   if (exists) throw conflict("Ya existe una cuenta con ese correo");
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
   await ensurePlan();
+  const reference = await prisma.product.findFirst({
+    where: { isReference: true, active: true },
+    select: { id: true },
+  });
   const now = new Date();
   return prisma.user.create({
     data: {
@@ -56,6 +60,7 @@ export async function registerUser(input: RegisterInput): Promise<User> {
           link: "/panel",
         },
       },
+      ...(reference ? { priceAlerts: { create: { productId: reference.id } } } : {}),
     },
   });
 }

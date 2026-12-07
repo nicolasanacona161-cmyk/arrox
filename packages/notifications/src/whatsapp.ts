@@ -9,6 +9,7 @@ export interface WhatsAppConfig {
   phoneNumberId: string;
   accessToken: string;
   forecastTemplate: string;
+  priceAlertTemplate: string;
   templateLanguage: string;
   graphVersion?: string;
 }
@@ -19,6 +20,7 @@ export function whatsappConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Wha
     phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID ?? "",
     accessToken: env.WHATSAPP_ACCESS_TOKEN ?? "",
     forecastTemplate: env.WHATSAPP_TEMPLATE_FORECAST || "arrox_nueva_prediccion",
+    priceAlertTemplate: env.WHATSAPP_TEMPLATE_PRICE_ALERT || "arrox_alarma_precio",
     templateLanguage: env.WHATSAPP_TEMPLATE_LANGUAGE || "es_CO",
   };
 }

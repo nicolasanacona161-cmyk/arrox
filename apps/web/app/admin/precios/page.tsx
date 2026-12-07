@@ -8,7 +8,7 @@ import { ErrorState, LoadingBlock, Notice, Spinner, cx } from "@/components/ui";
 import { api, errorMessage, type PriceGridDTO } from "@/lib/api";
 import { addDaysIso, daysBetween, fmtShort, fmtThousands, parseCop, todayIso } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import { CsvImport } from "./csv-import";
+import { CsvImport, alertText } from "./csv-import";
 
 const ALERT_PCT = 5;
 type Edits = Record<string, Record<string, string>>;
@@ -159,10 +159,12 @@ function PriceGrid({
     try {
       let created = 0;
       let updated = 0;
+      let alertsSent = 0;
       if (changes.upserts.length) {
         const r = await api.admin.bulkPrices({ entries: changes.upserts });
         created = r.created;
         updated = r.updated;
+        alertsSent = r.alertsSent;
       }
       for (const id of changes.deletes) await api.admin.deletePrice(id);
       setEdits({});
@@ -170,7 +172,7 @@ function PriceGrid({
       await onSaved();
       setResult({
         tone: "exito",
-        text: `Guardado: ${created} nuevos, ${updated} actualizados${changes.deletes.length ? `, ${changes.deletes.length} borrados` : ""}.`,
+        text: `Guardado: ${created} nuevos, ${updated} actualizados${changes.deletes.length ? `, ${changes.deletes.length} borrados` : ""}.${alertText(alertsSent)}`,
       });
     } catch (err) {
       setResult({ tone: "error", text: errorMessage(err) });

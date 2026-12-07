@@ -136,3 +136,10 @@ export const paginationSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
 });
+
+export const priceAlertSchema = z.object({
+  active: z.boolean(),
+  thresholdPct: z.number().int().min(1).max(50),
+  onDrop: z.boolean(),
+});
+export type PriceAlertInput = z.infer<typeof priceAlertSchema>;

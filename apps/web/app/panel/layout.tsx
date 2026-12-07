@@ -1,6 +1,17 @@
 "use client";
 
-import { Bell, ChartLine, CreditCard, History, House, LogOut, Settings2, ShieldCheck, User } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  ChartLine,
+  CreditCard,
+  History,
+  House,
+  LogOut,
+  Settings2,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { MeDTO } from "@arrox/shared";
@@ -71,6 +82,19 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
               );
             })}
             <BellLink me={me} variant="side" active={path.startsWith("/panel/notificaciones")} />
+            <Link
+              href="/panel/alarmas"
+              aria-current={path.startsWith("/panel/alarmas") ? "page" : undefined}
+              className={cx(
+                "flex min-h-12 items-center gap-3 rounded-xl px-3 font-bold transition-colors",
+                path.startsWith("/panel/alarmas")
+                  ? "bg-arrozal text-crudo"
+                  : "text-tinta-2 hover:bg-papel-3/60 hover:text-tinta",
+              )}
+            >
+              <BellRing aria-hidden="true" className="size-5" />
+              Alarmas de precio
+            </Link>
             {isAdmin && (
               <Link
                 href="/admin"

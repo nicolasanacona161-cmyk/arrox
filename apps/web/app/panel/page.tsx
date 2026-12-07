@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { DISCLAIMER } from "@arrox/shared";
+import { AlertBanner } from "@/components/panel/alert-banner";
 import { ForecastHero, Recommendation, mainItem } from "@/components/panel/forecast-hero";
 import { MarginCalculator } from "@/components/panel/margin-calculator";
 import { PageTitle, PanelError } from "@/components/panel/panel-header";
@@ -48,6 +49,7 @@ export default function PanelInicio() {
         <Welcome />
       </Suspense>
       <PageTitle kicker={data?.asOf ? `Precios al ${fmtDate(data.asOf)}` : "Tu panel"} title={`Hola, ${firstName}`} />
+      <AlertBanner />
 
       {summary.loading && !data ? (
         <div className="space-y-4" aria-busy="true">
