@@ -25,9 +25,12 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "jobs:run": "npm run jobs --workspace @arrox/api",
-    "forecast:evaluate": "npm run forecast:evaluate --workspace @arrox/api"
+    "forecast:evaluate": "npm run forecast:evaluate --workspace @arrox/api",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "prettier": "3.10.2",
     "typescript": "5.9.3"
   },
   "allowScripts": {

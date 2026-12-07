@@ -1,69 +1,73 @@
 # Arrox
 
-Precio nacional del arroz en Colombia y **predicción de cuándo y cuánto va a subir**, por suscripción mensual para tenderos ($12.000 COP/mes, 7 días gratis). Un administrador carga los precios, el sistema genera la predicción, el admin la revisa, la aprueba y la publica.
+Plataforma de suscripción para tenderos en Colombia: precio nacional del arroz (bulto, arroba, libra, marcas y paddy) y predicción de cuándo y cuánto va a subir. El administrador carga los precios, genera la predicción, la revisa y la publica.
+
+[![CI](https://github.com/nicolasanacona161-cmyk/arrox/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolasanacona161-cmyk/arrox/actions/workflows/ci.yml)
+
+## Stack
+
+- **Web:** Next.js 16, React 19, Tailwind CSS 4, Recharts
+- **API:** Node.js, Express 5, Zod
+- **Datos:** PostgreSQL, Prisma 7
+- **Pagos:** Wompi (cobro recurrente con tarjeta/Nequi y Web Checkout con PSE)
+- **Infraestructura:** AWS Lightsail, Nginx, PM2, Cloudflare
 
 ## Estructura
 
-| Carpeta | Qué hay |
-|---|---|
-| `iniciar.cmd` | **Doble clic para abrir la página** |
-| `apps/web` | Next.js 16: landing, panel del tendero (móvil primero), panel admin |
-| `apps/api` | Express 5: auth, mercado, predicciones, pagos Wompi, webhooks, jobs de cobro |
-| `packages/database` | Prisma 7 + PostgreSQL: usuarios, sesiones, suscripciones, pagos, webhooks, precios, predicciones, notificaciones, cola WhatsApp, auditoría |
-| `packages/prediction` | Motor de predicción (Holt amortiguado + estacionalidad + regresión, paddy como indicador adelantado) |
-| `packages/notifications` | Canal en la página (activo) y WhatsApp Cloud API (preparado, apagado) |
-| `packages/shared` | Tipos, validaciones y constantes compartidas |
-| `infra/` | Nginx, PM2, Docker, guía de despliegue en AWS |
-| `docs/` | Arquitectura, contrato de la API, manual del admin, **costos y punto de equilibrio** |
-| `scripts/` | Arranque en desarrollo, respaldo de la base de datos |
+```
+apps/
+  web/                 landing, panel del tendero y panel de administración
+  api/                 API REST, webhooks de Wompi y tareas de cobro
+packages/
+  shared/              tipos, validaciones y constantes compartidas
+  database/            esquema Prisma, migraciones y datos iniciales
+  prediction/          motor de predicción de precios
+  notifications/       notificaciones en la página y WhatsApp (desactivado)
+infra/                 Nginx, PM2, Docker y guía de despliegue
+docs/                  arquitectura, API, operación y costos
+scripts/               arranque local y respaldos
+```
 
-## ▶ Abrir la página
+## Desarrollo local
 
-**Doble clic en `iniciar.cmd`** (en esta misma carpeta). Se abre una ventana negra que:
+Requisito: Node.js 24 (no hace falta instalar PostgreSQL ni Docker; se usa un Postgres embebido).
 
-1. la primera vez instala todo, crea la base de datos y carga los datos de ejemplo (tarda unos minutos);
-2. enciende la base de datos, la API y la página;
-3. abre el navegador en http://localhost:3000.
-
-Para apagarla, cierra esa ventana o presiona `Ctrl+C`. Solo necesitas tener instalado [Node.js](https://nodejs.org) (versión LTS).
-
-Desde una terminal es lo mismo:
-
-```powershell
+```bash
 npm start
 ```
 
-> ¿Por qué no está "la página" en una sola carpeta? La página (`apps/web`) necesita la API (`apps/api`) y la base de datos para mostrar precios, así que las tres se encienden juntas desde la raíz. `iniciar.cmd` lo hace por ti.
+La primera vez instala dependencias, crea `.env`, la base de datos y los datos de ejemplo; luego levanta todo y abre http://localhost:3000. En Windows también se puede hacer doble clic en `iniciar.cmd`.
 
-<details>
-<summary>Arranque manual por partes (para desarrollo)</summary>
+Usuarios de prueba (solo locales):
 
-```powershell
-npm run db:start                                         # terminal 1: base de datos
-npm run db:generate; npm run db:deploy; npm run db:seed  # terminal 2, solo la primera vez
-npm run dev                                              # terminal 2: API + web
-```
-</details>
-
-| Usuario de prueba | Correo | Contraseña |
+| Rol | Correo | Contraseña |
 |---|---|---|
 | Administrador | admin@arrox.local | Admin12345 |
-| Tendero (en prueba gratis) | tendero@arrox.local | Tendero12345 |
+| Tendero | tendero@arrox.local | Tendero12345 |
 
-Los precios del seed son **simulados** (2 años) solo para probar. Wompi arranca en modo `mock`: los pagos se aprueban sin cobrar.
+Los precios de ejemplo son simulados y Wompi arranca en modo `mock` (no cobra).
 
-## Comandos útiles
+### Scripts
 
-| Comando | Para qué |
+| Comando | Descripción |
 |---|---|
-| `npm run test` | Pruebas (motor de predicción + API) |
-| `npm run typecheck` | Revisión de tipos de todo el monorepo |
-| `npm run jobs:run` | Corre una vez los jobs de cobro/renovación |
-| `npm run forecast:evaluate` | Qué tan bien acierta el motor con los datos cargados |
-| `npm run studio --workspace @arrox/database` | Ver la base de datos en el navegador |
+| `npm start` | Base de datos, API y web en un solo proceso |
+| `npm run dev` | API y web (con la base de datos ya corriendo: `npm run db:start`) |
+| `npm test` | Pruebas del motor de predicción y de la API |
+| `npm run typecheck` | Verificación de tipos de todo el monorepo |
+| `npm run format` | Formatea el código con Prettier |
+| `npm run forecast:evaluate` | Error del motor sobre los precios cargados |
+| `npm run jobs:run` | Ejecuta una vez las tareas de cobro y renovación |
 
 ## Documentación
-- [Arquitectura](docs/tecnico/arquitectura.md) · [Contrato de la API](docs/tecnico/api.md)
+
+- [Arquitectura](docs/tecnico/arquitectura.md)
+- [API](docs/tecnico/api.md)
 - [Manual del administrador](docs/operacion/manual-admin.md)
 - [Costos y punto de equilibrio](docs/negocio/costos-y-punto-de-equilibrio.md)
-- [Despliegue en AWS](infra/aws/README.md) · [Activar WhatsApp](packages/notifications/README.md)
+- [Despliegue en AWS](infra/aws/README.md)
+- [Activar WhatsApp](packages/notifications/README.md)
+
+## Licencia
+
+Código propietario. Todos los derechos reservados.
