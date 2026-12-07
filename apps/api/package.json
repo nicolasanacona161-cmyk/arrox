@@ -1,0 +1,38 @@
+{
+  "name": "@arrox/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "build": "tsup",
+    "jobs": "tsx --env-file=../../.env src/jobs/run-once.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --env-file=../../.env --import tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@arrox/database": "*",
+    "@arrox/notifications": "*",
+    "@arrox/prediction": "*",
+    "@arrox/shared": "*",
+    "@aws-sdk/client-sesv2": "3.1185.0",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.3.0",
+    "node-cron": "4.6.0",
+    "pino": "10.4.0",
+    "zod": "4.3.5"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.8",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "tsup": "9.0.0",
+    "tsx": "4.23.15"
+  }
+}

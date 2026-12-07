@@ -1,0 +1,384 @@
+// Arrox — modelo de datos (PostgreSQL)
+// Dominios: usuarios y sesiones · suscripciones y pagos (Wompi) · mercado (productos, precios)
+//           predicciones con flujo de aprobación · notificaciones · auditoría
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Usuarios ─────────────────────────
+
+enum Role {
+  TENDERO
+  ADMIN
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  businessName  String
+  phone         String
+  city          String
+  role          Role     @default(TENDERO)
+  whatsappOptIn Boolean  @default(false)
+  acceptedTermsAt DateTime?
+  lastLoginAt   DateTime?
+  disabledAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  subscription    Subscription?
+  paymentSources  PaymentSource[]
+  payments        Payment[]
+  notifications   Notification[]
+  outboundMessages OutboundMessage[]
+  priceEntries    PriceEntry[]       @relation("PriceCreatedBy")
+  forecastsCreated  Forecast[]       @relation("ForecastCreatedBy")
+  forecastsApproved Forecast[]       @relation("ForecastApprovedBy")
+  auditLogs       AuditLog[]
+}
+
+/// Sesión del lado del servidor. La cookie guarda un token opaco; aquí solo su hash SHA-256.
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  userAgent  String?
+  ip         String?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────── Suscripciones y pagos ─────────────────────
+
+model Plan {
+  code       String   @id // "MENSUAL"
+  name       String
+  priceCop   Int
+  trialDays  Int
+  periodDays Int
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  subscriptions Subscription[]
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  planCode           String
+  status             SubscriptionStatus @default(TRIALING)
+  priceCop           Int
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  canceledAt         DateTime?
+  /// Fuente de pago por defecto para el cobro recurrente.
+  paymentSourceId    String?
+  /// Intentos de cobro fallidos en el periodo actual.
+  failedAttempts     Int                @default(0)
+  nextRetryAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          Plan           @relation(fields: [planCode], references: [code])
+  paymentSource PaymentSource? @relation(fields: [paymentSourceId], references: [id])
+  payments      Payment[]
+
+  @@index([status, currentPeriodEnd])
+}
+
+enum PaymentSourceType {
+  CARD
+  NEQUI
+}
+
+/// Fuente de pago tokenizada en Wompi (nunca guardamos datos de tarjeta).
+model PaymentSource {
+  id                     String            @id @default(cuid())
+  userId                 String
+  type                   PaymentSourceType
+  wompiPaymentSourceId   Int               @unique
+  label                  String            // "VISA •••• 4242"
+  status                 String            // AVAILABLE | INACTIVE
+  createdAt              DateTime          @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+}
+
+model Payment {
+  id                 String        @id @default(cuid())
+  userId             String
+  subscriptionId     String?
+  /// Referencia única que enviamos a Wompi (ARX-...).
+  reference          String        @unique
+  wompiTransactionId String?       @unique
+  amountInCents      Int
+  currency           String        @default("COP")
+  status             PaymentStatus @default(PENDING)
+  method             String?       // CARD, NEQUI, PSE, BANCOLOMBIA_TRANSFER...
+  /// Periodo que cubre este pago (para extender la suscripción al aprobarse).
+  periodDays         Int           @default(30)
+  appliedAt          DateTime?     // cuándo se aplicó a la suscripción (idempotencia)
+  statusMessage      String?
+  raw                Json?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Registro crudo de cada evento recibido de Wompi (auditoría + idempotencia).
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String    @default("wompi")
+  eventType      String
+  /// checksum de Wompi; único para no procesar dos veces el mismo evento.
+  checksum       String    @unique
+  signatureValid Boolean
+  payload        Json
+  processedAt    DateTime?
+  error          String?
+  receivedAt     DateTime  @default(now())
+}
+
+// ───────────────────────── Mercado ─────────────────────────
+
+enum ProductCategory {
+  CORRIENTE
+  EXCELSO
+  PREMIUM
+  MARCA
+  PADDY
+}
+
+enum Unit {
+  BULTO_50KG
+  ARROBA
+  LIBRA
+  KILO
+  TONELADA
+  CARGA
+}
+
+model Product {
+  id        String          @id @default(cuid())
+  slug      String          @unique
+  name      String
+  category  ProductCategory
+  brand     String?
+  unit      Unit
+  active    Boolean         @default(true)
+  /// Producto de referencia que se muestra gratis en la página pública.
+  isReference Boolean       @default(false)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  prices        PriceEntry[]
+  forecastItems ForecastItem[]
+}
+
+/// Precio nacional cargado manualmente por el admin. Un precio por producto y fecha.
+model PriceEntry {
+  id          String   @id @default(cuid())
+  productId   String
+  date        DateTime @db.Date
+  priceCop    Int
+  source      String?
+  notes       String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("PriceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([productId, date])
+  @@index([date])
+}
+
+// ───────────────────────── Predicciones ─────────────────────────
+// Flujo: DRAFT (generada) → APPROVED (revisada por admin) → PUBLISHED (visible a suscriptores)
+//        DRAFT/APPROVED → REJECTED · PUBLISHED → ARCHIVED (cuando se publica una nueva)
+
+enum ForecastStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum Trend {
+  UP
+  DOWN
+  STABLE
+}
+
+model Forecast {
+  id             String         @id @default(cuid())
+  status         ForecastStatus @default(DRAFT)
+  headline       String
+  summary        String         @default("")
+  horizonWeeks   Int
+  /// Último dato usado para entrenar.
+  dataUntil      DateTime       @db.Date
+  createdById    String?
+  approvedById   String?
+  approvedAt     DateTime?
+  publishedAt    DateTime?
+  rejectedReason String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  createdBy  User?          @relation("ForecastCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy User?          @relation("ForecastApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  items      ForecastItem[]
+
+  @@index([status, publishedAt])
+}
+
+model ForecastItem {
+  id             String    @id @default(cuid())
+  forecastId     String
+  productId      String
+  currentPrice   Int
+  predictedPrice Int
+  /// Valor calculado por el motor antes de cualquier ajuste manual del admin.
+  modelPrice     Int
+  peakPrice      Int
+  peakDate       DateTime? @db.Date
+  changePct      Float
+  trend          Trend
+  expectedDate   DateTime? @db.Date
+  confidence     Float
+  lowerBound     Int
+  upperBound     Int
+  /// [{ date, price, lower, upper }] semana a semana.
+  series         Json
+  method         String
+  explanation    Json      // string[]
+  adminNote      String?
+
+  forecast Forecast @relation(fields: [forecastId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([forecastId, productId])
+}
+
+// ───────────────────────── Notificaciones ─────────────────────────
+
+enum NotificationType {
+  FORECAST_PUBLISHED
+  PRICE_UPDATE
+  BILLING
+  SYSTEM
+}
+
+/// Notificación dentro de la página (canal activo hoy).
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+enum OutboundChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum OutboundStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED // canal deshabilitado o usuario sin opt-in
+}
+
+/// Cola de mensajes externos. WhatsApp queda PREPARADO: se encolan como SKIPPED mientras el canal esté apagado.
+model OutboundMessage {
+  id          String          @id @default(cuid())
+  userId      String
+  channel     OutboundChannel
+  to          String
+  template    String
+  payload     Json
+  status      OutboundStatus  @default(QUEUED)
+  providerId  String?
+  error       String?
+  attempts    Int             @default(0)
+  sentAt      DateTime?
+  createdAt   DateTime        @default(now())
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+// ───────────────────────── Auditoría ─────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String   // PRICE_UPSERT, FORECAST_APPROVE, SUBSCRIPTION_EXTEND...
+  entity    String
+  entityId  String?
+  data      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

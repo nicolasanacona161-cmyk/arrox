@@ -1,0 +1,37 @@
+{
+  "name": "arrox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arrox: inteligencia de precios del arroz en Colombia para tenderos (suscripción mensual).",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:start": "npm run start --workspace @arrox/database",
+    "db:generate": "npm run generate --workspace @arrox/database",
+    "db:migrate": "npm run migrate --workspace @arrox/database",
+    "db:deploy": "npm run deploy --workspace @arrox/database",
+    "db:seed": "npm run seed --workspace @arrox/database",
+    "db:reset": "npm run reset --workspace @arrox/database",
+    "dev:api": "npm run dev --workspace @arrox/api",
+    "dev:web": "npm run dev --workspace @arrox/web",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "jobs:run": "npm run jobs --workspace @arrox/api"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "@embedded-postgres/windows-x64@17.12.0-beta.19": true
+  }
+}
