@@ -16,3 +16,4 @@ npm-debug.log*
 Thumbs.db
 # Configuración local de Claude Code
 .claude/
+apps/web/AGENTS.md

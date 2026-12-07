@@ -10,12 +10,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test src/**/*.test.ts",
-    "evaluate": "node --env-file=../../.env --import tsx src/evaluate.ts"
+    "test": "node --import tsx --test src/**/*.test.ts"
   },
   "dependencies": {
-    "@arrox/shared": "*",
-    "@arrox/database": "*"
+    "@arrox/shared": "*"
   },
   "devDependencies": {
     "tsx": "4.23.15"

@@ -1,4 +1,4 @@
-// Arranque de Arrox con un solo comando (lo usa "Iniciar Arrox.cmd").
+// Arranque de Arrox con un solo comando (lo usa "iniciar.cmd").
 // 1) prepara .env y la base de datos la primera vez  2) levanta Postgres, API y web
 // 3) abre el navegador.  Ctrl+C (o cerrar la ventana) lo detiene todo.
 import { execSync, spawn } from "node:child_process";

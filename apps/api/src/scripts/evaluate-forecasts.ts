@@ -7,8 +7,7 @@
  * tendencia, cambio %, fecha esperada y la explicación para el tendero.
  */
 import { prisma } from "@arrox/database";
-import { forecastProduct } from "./engine";
-import { InsufficientDataError, type Observation } from "./types";
+import { forecastProduct, InsufficientDataError, type Observation } from "@arrox/prediction";
 
 const horizon = Number(process.argv[2] ?? 12);
 

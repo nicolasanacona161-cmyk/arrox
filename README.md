@@ -6,7 +6,7 @@ Precio nacional del arroz en Colombia y **predicción de cuándo y cuánto va a 
 
 | Carpeta | Qué hay |
 |---|---|
-| `Iniciar Arrox.cmd` | **Doble clic para abrir la página** |
+| `iniciar.cmd` | **Doble clic para abrir la página** |
 | `apps/web` | Next.js 16: landing, panel del tendero (móvil primero), panel admin |
 | `apps/api` | Express 5: auth, mercado, predicciones, pagos Wompi, webhooks, jobs de cobro |
 | `packages/database` | Prisma 7 + PostgreSQL: usuarios, sesiones, suscripciones, pagos, webhooks, precios, predicciones, notificaciones, cola WhatsApp, auditoría |
@@ -19,7 +19,7 @@ Precio nacional del arroz en Colombia y **predicción de cuándo y cuánto va a 
 
 ## ▶ Abrir la página
 
-**Doble clic en `Iniciar Arrox.cmd`** (en esta misma carpeta). Se abre una ventana negra que:
+**Doble clic en `iniciar.cmd`** (en esta misma carpeta). Se abre una ventana negra que:
 
 1. la primera vez instala todo, crea la base de datos y carga los datos de ejemplo (tarda unos minutos);
 2. enciende la base de datos, la API y la página;
@@ -33,7 +33,7 @@ Desde una terminal es lo mismo:
 npm start
 ```
 
-> ¿Por qué no está "la página" en una sola carpeta? La página (`apps/web`) necesita la API (`apps/api`) y la base de datos para mostrar precios, así que las tres se encienden juntas desde la raíz. `Iniciar Arrox.cmd` lo hace por ti.
+> ¿Por qué no está "la página" en una sola carpeta? La página (`apps/web`) necesita la API (`apps/api`) y la base de datos para mostrar precios, así que las tres se encienden juntas desde la raíz. `iniciar.cmd` lo hace por ti.
 
 <details>
 <summary>Arranque manual por partes (para desarrollo)</summary>
@@ -59,7 +59,7 @@ Los precios del seed son **simulados** (2 años) solo para probar. Wompi arranca
 | `npm run test` | Pruebas (motor de predicción + API) |
 | `npm run typecheck` | Revisión de tipos de todo el monorepo |
 | `npm run jobs:run` | Corre una vez los jobs de cobro/renovación |
-| `npm run evaluate --workspace @arrox/prediction` | Qué tan bien acierta el motor con los datos cargados |
+| `npm run forecast:evaluate` | Qué tan bien acierta el motor con los datos cargados |
 | `npm run studio --workspace @arrox/database` | Ver la base de datos en el navegador |
 
 ## Documentación
