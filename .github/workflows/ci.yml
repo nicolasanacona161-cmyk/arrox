@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, nicolas]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: arrox
+          POSTGRES_PASSWORD: arrox_ci
+          POSTGRES_DB: arrox
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arrox"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://arrox:arrox_ci@localhost:5432/arrox
+      ADMIN_EMAIL: admin@arrox.local
+      ADMIN_PASSWORD: Admin12345
+      SEED_SAMPLE_DATA: "true"
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: cp .env.example .env
+
+      - name: Base de datos
+        run: |
+          npm run db:generate
+          npm run db:deploy
+          npm run db:seed
+
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
