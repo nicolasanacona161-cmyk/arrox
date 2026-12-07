@@ -1,6 +1,6 @@
 // Importa los precios oficiales del arroz en molinos (DANE-SIPSA, serie mensual) y los carga como precio nacional.
 //
-//   npm run db:import-sipsa                      descarga de dane.gov.co los años desde 2023 hasta el actual
+//   npm run db:import-sipsa                      descarga de dane.gov.co la serie desde 2013 hasta el año actual
 //   npm run db:import-sipsa -- a.xlsx b.xlsx     usa archivos ya descargados
 //   ... -- --reemplazar-simulados                además borra los precios de ejemplo de la semilla
 //
@@ -16,9 +16,10 @@ config({ path: path.resolve(import.meta.dirname, "../../../.env") });
 
 const { prisma } = await import("../src/index");
 
-const FIRST_YEAR = 2023;
 const SOURCE = "DANE-SIPSA: promedio nacional en molinos (mensual)";
 const SAMPLE_SOURCE = "Datos de ejemplo (simulados)";
+const LEGACY =
+  "https://www.dane.gov.co/files/investigaciones/agropecuario/sipsa/series-historicas/series-historicas-precios-mayoristas-arroz-sub-molinos";
 const url = (year: number) =>
   `https://www.dane.gov.co/files/operaciones/SIPSA/anex-SIPSArroz-SerieHistoricaPrecio-${year}.xlsx`;
 
@@ -123,34 +124,65 @@ function readFirstSheet(buf: Buffer): (string | number | undefined)[][] {
 
 const excelDate = (serial: number) => new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86_400_000);
 const normalize = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-/** Promedio por tonelada de cada (producto DANE, mes). Columnas: fecha, producto, …, precio por tonelada (G). */
+/**
+ * Promedio por tonelada de cada (producto DANE, mes). Los archivos hasta 2021 traen "Año" y "Mes" en columnas
+ * separadas; desde 2022 traen una sola "Fecha". Las columnas se ubican por el encabezado.
+ */
 function monthlyAverages(rows: (string | number | undefined)[][], into: Map<string, Map<string, number[]>>) {
+  const header = rows.find((r) => r.includes("Producto") && r.some((c) => typeof c === "string" && /precio/i.test(c)));
+  if (!header) throw new Error("No se encontró el encabezado de la hoja del DANE");
+  const col = (name: string) => header.findIndex((c) => typeof c === "string" && normalize(c) === normalize(name));
+  const [cDate, cYear, cMonth, cProduct] = [col("Fecha"), col("Año"), col("Mes"), col("Producto")];
+  const cPrice = header.findIndex((c) => typeof c === "string" && /precio/i.test(c));
+
   for (const row of rows) {
-    const [date, product] = row;
-    const price = row[6];
-    if (typeof date !== "number" || typeof product !== "string" || typeof price !== "number" || price <= 0) continue;
-    const d = excelDate(date);
-    const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-15`;
+    const product = row[cProduct];
+    const price = row[cPrice];
+    if (typeof product !== "string" || typeof price !== "number" || price <= 0) continue;
+    let year: number;
+    let month: number;
+    if (cDate >= 0 && typeof row[cDate] === "number") {
+      const d = excelDate(row[cDate] as number);
+      year = d.getUTCFullYear();
+      month = d.getUTCMonth() + 1;
+    } else if (cYear >= 0 && typeof row[cYear] === "number" && typeof row[cMonth] === "string") {
+      year = row[cYear] as number;
+      month = MONTHS.indexOf(normalize(row[cMonth] as string).slice(0, 3)) + 1;
+      if (month === 0) continue;
+    } else continue;
     const key = normalize(product);
+    const iso = `${year}-${String(month).padStart(2, "0")}-15`;
     if (!into.has(key)) into.set(key, new Map());
     const byMonth = into.get(key)!;
-    byMonth.set(month, [...(byMonth.get(month) ?? []), price]);
+    byMonth.set(iso, [...(byMonth.get(iso) ?? []), price]);
   }
+}
+
+async function download(link: string, label: string): Promise<Buffer | null> {
+  const res = await fetch(link);
+  if (res.status === 404) {
+    console.log(`${label}: el DANE aún no lo publica`);
+    return null;
+  }
+  if (!res.ok) throw new Error(`No se pudo descargar ${link} (HTTP ${res.status})`);
+  console.log(`${label}: descargado`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
 async function loadWorkbooks(files: string[]): Promise<Buffer[]> {
   if (files.length > 0) return files.map((f) => readFileSync(path.resolve(f)));
+  const links: [string, string][] = [
+    [`${LEGACY}-2013-2020.xlsx`, "2013-2020"],
+    [`${LEGACY}-2021.xlsx`, "2021"],
+    [`${LEGACY}-2022.xlsx`, "2022"],
+  ];
+  for (let year = 2023; year <= new Date().getFullYear(); year++) links.push([url(year), String(year)]);
   const out: Buffer[] = [];
-  for (let year = FIRST_YEAR; year <= new Date().getFullYear(); year++) {
-    const res = await fetch(url(year));
-    if (res.status === 404) {
-      console.log(`${year}: el DANE aún no publica este año`);
-      continue;
-    }
-    if (!res.ok) throw new Error(`No se pudo descargar ${url(year)} (HTTP ${res.status})`);
-    out.push(Buffer.from(await res.arrayBuffer()));
-    console.log(`${year}: descargado`);
+  for (const [link, label] of links) {
+    const buf = await download(link, label);
+    if (buf) out.push(buf);
   }
   return out;
 }

@@ -6,8 +6,9 @@ const LINEAR_WINDOW = 12;
 const ALPHAS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const BETAS = [0.01, 0.05, 0.1, 0.2, 0.3];
 const PHIS = [0.8, 0.85, 0.9, 0.95, 0.98];
+const MOMENTUM_MIN_OBS = 6;
 
-export const MODEL_NAMES = ["holt-damped", "seasonal", "linear"] as const;
+export const MODEL_NAMES = ["holt-damped", "seasonal", "linear", "naive", "momentum"] as const;
 export type ModelName = (typeof MODEL_NAMES)[number];
 
 interface HoltFit {
@@ -106,8 +107,42 @@ function holtForecast(f: HoltFit, h: number): number {
   return f.level + damp * f.trend;
 }
 
-/** Ajusta los tres modelos y pronostica `H` pasos; con estacionalidad, Holt y la regresión usan la serie desestacionalizada. */
-export function runModels(values: number[], start: number, H: number): ModelRun {
+/**
+ * Inercia: el último cambio entre datos reales se prolonga y se va apagando. El factor de apagado (phi) es la
+ * autocorrelación de los cambios observados, entre 0 y 0,9. Trabaja sobre los datos reales, no sobre las semanas
+ * interpoladas, y devuelve el camino semana a semana.
+ */
+function momentumForecast(values: number[], observed: boolean[], H: number): number[] {
+  const idx: number[] = [];
+  observed.forEach((o, i) => o && idx.push(i));
+  const last = values[values.length - 1]!;
+  if (idx.length < MOMENTUM_MIN_OBS) return new Array<number>(H).fill(last);
+  const changes: number[] = [];
+  const gaps: number[] = [];
+  for (let j = 1; j < idx.length; j++) {
+    changes.push(Math.log(values[idx[j]!]! / values[idx[j - 1]!]!));
+    gaps.push(idx[j]! - idx[j - 1]!);
+  }
+  let sxy = 0;
+  let sxx = 0;
+  for (let j = 1; j < changes.length; j++) {
+    sxy += changes[j - 1]! * changes[j]!;
+    sxx += changes[j - 1]! ** 2;
+  }
+  const phi = clamp(sxx > 0 ? sxy / sxx : 0, 0, 0.9);
+  const spacing = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!;
+  const lastChange = changes[changes.length - 1]!;
+  const out: number[] = [];
+  for (let h = 1; h <= H; h++) {
+    const q = h / spacing;
+    const cum = phi > 0 ? (lastChange * phi * (1 - phi ** q)) / (1 - phi) : 0;
+    out.push(last * Math.exp(cum));
+  }
+  return out;
+}
+
+/** Ajusta los cinco modelos (el ingenuo es "el precio no cambia") y pronostica `H` pasos; con estacionalidad, Holt y la regresión usan la serie desestacionalizada. */
+export function runModels(values: number[], start: number, H: number, observed?: boolean[]): ModelRun {
   const n = values.length;
   const factors = seasonalFactors(values, start);
   const d = values.map((v, i) => v / factorAt(factors, start + i));
@@ -117,12 +152,19 @@ export function runModels(values: number[], start: number, H: number): ModelRun 
   // Sin índices estacionales este modelo es el ingenuo (último valor).
   const level = factors ? mean(d.slice(-4)) : d[n - 1]!;
   const floor = values[n - 1]! * 0.05;
-  const out: Record<ModelName, number[]> = { "holt-damped": [], seasonal: [], linear: [] };
+  const out: Record<ModelName, number[]> = {
+    "holt-damped": [],
+    seasonal: [],
+    linear: [],
+    naive: [],
+    momentum: momentumForecast(values, observed ?? values.map(() => true), H),
+  };
   for (let h = 1; h <= H; h++) {
     const s = factorAt(factors, start + n - 1 + h);
     out["holt-damped"].push(Math.max(floor, holtForecast(holt, h) * s));
     out.seasonal.push(Math.max(floor, level * s));
     out.linear.push(Math.max(floor, (lin.a + lin.b * (linN - 1 + h)) * s));
+    out.naive.push(values[n - 1]!);
   }
   return { forecasts: out, factors, relRmse: holt.relRmse };
 }

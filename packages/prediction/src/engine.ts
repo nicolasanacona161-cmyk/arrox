@@ -1,5 +1,14 @@
 import { TREND_THRESHOLD_PCT, type Trend } from "@arrox/shared";
-import { backtest, combine, mapeOf } from "./backtest";
+import {
+  backtest,
+  combine,
+  directionHits,
+  errorsOf,
+  fitWeights,
+  intervalScale,
+  mapeOf,
+  type BacktestWindow,
+} from "./backtest";
 import { isoOfWeek, parseIsoDate, weekIndexOf } from "./calendar";
 import { buildExplanation } from "./explain";
 import { applyLead, estimateLead, type LeadSignal } from "./lead";
@@ -10,6 +19,10 @@ import { InsufficientDataError, type ForecastPoint, type ForecastProduct } from 
 
 /** z del intervalo 80 %: 1,28 desviaciones estándar. */
 const Z80 = 1.28;
+/** Pruebas mínimas para medir la confianza como tasa de acierto de la dirección. */
+const MIN_DIRECTION_TESTS = 6;
+/** El ajuste del paddy solo se usa si baja el error del backtest al menos un 5 %. */
+const MIN_LEAD_GAIN = 0.05;
 
 /** Redondeo comercial: múltiplos de 50 (< 500.000) o de 1.000. */
 function roundPrice(p: number): number {
@@ -37,53 +50,52 @@ export const forecastProduct: ForecastProduct = (series, options) => {
   const originWeek = asOfMs !== null ? Math.max(lastWeek, weekIndexOf(options.asOf!)) : lastWeek;
   const gap = originWeek - lastWeek;
 
-  const windows = backtest(weekly.values, weekly.start, gap + H);
-  const modelMape = {} as Record<ModelName, number>;
-  for (const m of MODEL_NAMES) modelMape[m] = mapeOf(windows, (w) => w.forecasts[m]);
-  const haveBacktest = windows.length > 0 && MODEL_NAMES.every((m) => Number.isFinite(modelMape[m]));
-  // Peso de cada modelo inversamente proporcional a su MAPE en el backtest.
+  const windows = backtest(weekly.values, weekly.observed, weekly.start, gap + H);
+  const run = runModels(weekly.values, weekly.start, gap + H, weekly.observed);
+  // Sin índices estacionales el modelo estacional repite el último valor: sería un "no cambia" duplicado.
+  const models = MODEL_NAMES.filter((m) => m !== "seasonal" || run.factors !== null);
+  const fit = windows.length > 0 ? fitWeights(windows, models) : null;
+  const haveBacktest = fit !== null && Number.isFinite(fit.mape);
   const weights = {} as Record<ModelName, number>;
-  let wsum = 0;
-  for (const m of MODEL_NAMES) {
-    weights[m] = haveBacktest ? 1 / Math.max(modelMape[m], 1e-4) : 1;
-    wsum += weights[m];
-  }
-  for (const m of MODEL_NAMES) weights[m] /= wsum;
-  let backtestMape = haveBacktest ? mapeOf(windows, (w) => combine(w.forecasts, weights)) : null;
+  for (const m of MODEL_NAMES) weights[m] = haveBacktest ? fit.weights[m] : models.includes(m) ? 1 / models.length : 0;
+  let backtestMape = haveBacktest ? fit.mape : null;
+  const naiveMape = haveBacktest ? fit.naiveMape : null;
+  let pathOf = (w: BacktestWindow) => combine(w.forecasts, weights);
 
-  const run = runModels(weekly.values, weekly.start, gap + H);
   let path = combine(run.forecasts, weights);
 
-  // El paddy solo se usa si mejora el MAPE del backtest.
+  // El paddy solo se usa si mejora el error del backtest.
   let lead: LeadSignal | null = null;
   if (options.leadingIndicator && options.leadingIndicator.length > 0) {
     const leadWeekly = toWeekly(cleanObservations(options.leadingIndicator, asOfMs));
     const sig = estimateLead(weekly, leadWeekly);
     if (sig && haveBacktest) {
-      const adjMape = mapeOf(windows, (w) =>
+      const withLead = (w: BacktestWindow) =>
         applyLead(
           combine(w.forecasts, weights),
           weekly.start + w.origin,
           weekly.values[w.origin]!,
           sig,
           weekly.start + w.origin,
-        ),
-      );
-      if (Number.isFinite(adjMape) && backtestMape !== null && adjMape <= backtestMape) {
+        );
+      const adjMape = mapeOf(windows, withLead);
+      if (Number.isFinite(adjMape) && backtestMape !== null && adjMape < backtestMape * (1 - MIN_LEAD_GAIN)) {
         lead = sig;
         backtestMape = adjMape;
+        pathOf = withLead;
       }
     }
     if (lead) path = applyLead(path, lastWeek, lastValue, lead, lead.lastWeek);
   }
 
-  // Intervalo 80 %: ±1,28σ√h con σ relativa del error a 1 paso de Holt.
+  // Rango de 80 % con los errores reales del backtest; sin pruebas suficientes, ±1,28σ√h con σ del ajuste de Holt.
+  const scale = haveBacktest ? intervalScale(errorsOf(windows, pathOf)) : null;
   const sigmaRel = Number.isFinite(run.relRmse) ? run.relRmse : 0;
   const points: ForecastPoint[] = [];
   for (let h = 1; h <= H; h++) {
     const k = gap + h;
     const raw = path[k - 1]!;
-    const half = Z80 * sigmaRel * raw * Math.sqrt(k);
+    const half = (scale ?? Z80 * sigmaRel) * raw * Math.sqrt(k);
     const price = roundPrice(raw);
     const lower = Math.min(price, roundPrice(Math.max(0, raw - half)));
     const upper = Math.max(price, roundPrice(raw + half));
@@ -104,18 +116,27 @@ export const forecastProduct: ForecastProduct = (series, options) => {
     });
     expectedDate = hit ? hit.date : last.date;
   }
-  let confidence = backtestMape !== null ? clamp(1 - backtestMape * 4, 0.2, 0.95) : 0.3;
+  // Confianza = qué tan seguido acertó si subía, bajaba o se mantenía (suavizado de Laplace).
+  const dir = haveBacktest ? directionHits(windows, pathOf, weekly.values, threshold) : { hits: 0, total: 0 };
+  let confidence =
+    dir.total >= MIN_DIRECTION_TESTS
+      ? (dir.hits + 1) / (dir.total + 2)
+      : backtestMape !== null
+        ? clamp(1 - backtestMape * 4, 0.2, 0.5)
+        : 0.3;
   if (n < SEASONAL_MIN_WEEKS) confidence *= 0.7 + (0.3 * n) / SEASONAL_MIN_WEEKS;
   confidence = round2(clamp(confidence, 0.2, 0.95));
 
-  const wl = MODEL_NAMES.map((m) => `${m === "seasonal" && !run.factors ? "naive" : m} ${weights[m].toFixed(2)}`).join(
-    ", ",
-  );
-  const method = `ensemble(${wl})${run.factors ? "+estacional-mensual" : ""}${lead ? `+paddy-lag${lead.lag}` : ""}`;
+  const wl = MODEL_NAMES.filter((m) => weights[m] > 0)
+    .map((m) => `${m} ${weights[m].toFixed(2)}`)
+    .join(", ");
+  // La temporada solo cuenta (y solo se menciona) si algún modelo que la usa pasó el examen.
+  const usesSeason = run.factors !== null && (weights.seasonal > 0 || weights["holt-damped"] > 0 || weights.linear > 0);
+  const method = `ensemble(${wl})${usesSeason ? "+estacional-mensual" : ""}${lead ? `+paddy-lag${lead.lag}` : ""}`;
 
   const explanation = buildExplanation({
     weekly,
-    factors: run.factors,
+    factors: usesSeason ? run.factors : null,
     lead,
     originWeek,
     lastWeek,
@@ -148,6 +169,8 @@ export const forecastProduct: ForecastProduct = (series, options) => {
       observations: clean.length,
       weeksOfHistory: n,
       backtestMape: backtestMape !== null ? Math.round(backtestMape * 10_000) / 10_000 : null,
+      naiveMape: naiveMape !== null ? Math.round(naiveMape * 10_000) / 10_000 : null,
+      directionTests: dir.total,
       paddyLagWeeks: lead ? lead.lag : null,
     },
   };

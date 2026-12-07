@@ -60,6 +60,8 @@ function diagnosticsLine(d: ProductForecast["diagnostics"]): string {
     `observaciones: ${d.observations}`,
     `semanas de historial: ${d.weeksOfHistory}`,
     `error del backtest (MAPE): ${d.backtestMape === null ? "n/d" : `${(d.backtestMape * 100).toFixed(2).replace(".", ",")} %`}`,
+    `si dijera "no cambia": ${d.naiveMape === null ? "n/d" : `${(d.naiveMape * 100).toFixed(2).replace(".", ",")} %`}`,
+    `pruebas de dirección: ${d.directionTests}`,
     `rezago paddy: ${d.paddyLagWeeks === null ? "n/d" : `${d.paddyLagWeeks} semanas`}`,
   ];
   return `${DIAGNOSTIC_PREFIX}${parts.join(" · ")}`;

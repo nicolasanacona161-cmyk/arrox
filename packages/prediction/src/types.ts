@@ -46,6 +46,10 @@ export interface ProductForecast {
     observations: number;
     weeksOfHistory: number;
     backtestMape: number | null;
+    /** Error del backtest de "el precio no cambia", para comparar. */
+    naiveMape: number | null;
+    /** Pruebas usadas para la confianza. */
+    directionTests: number;
     paddyLagWeeks: number | null;
   };
 }

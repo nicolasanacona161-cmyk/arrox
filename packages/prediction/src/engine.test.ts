@@ -207,3 +207,35 @@ test("determinístico y con redondeo comercial", () => {
   );
   for (const p of small.series) assert.equal(p.price % 50, 0, "precios < 500.000 en múltiplos de 50");
 });
+
+function monthly(months: number, price: (m: number) => number): Observation[] {
+  return Array.from({ length: months }, (_, m) => ({
+    date: new Date(Date.UTC(2014, m, 15)).toISOString().slice(0, 10),
+    priceCop: Math.round(price(m)),
+  }));
+}
+
+test("camino aleatorio ⇒ en el backtest nunca queda peor que 'el precio no cambia'", () => {
+  const r = rng(11);
+  let p = 150_000;
+  const s = monthly(120, () => (p *= 1 + (r() - 0.5) * 0.06));
+  const f = forecastProduct(s, { horizonWeeks: 12 });
+  checkInvariants(f, 12);
+  assert.ok(f.diagnostics.backtestMape !== null && f.diagnostics.naiveMape !== null);
+  assert.ok(f.diagnostics.backtestMape! <= f.diagnostics.naiveMape!, f.method);
+  assert.ok(f.diagnostics.directionTests >= 6, "la confianza sale de pruebas reales");
+});
+
+test("cambios mensuales con inercia ⇒ usa el modelo de inercia", () => {
+  const r = rng(5);
+  let p = 150_000;
+  let change = 0;
+  const s = monthly(120, () => {
+    change = 0.7 * change + (r() - 0.5) * 0.04;
+    return (p *= Math.exp(change));
+  });
+  const f = forecastProduct(s, { horizonWeeks: 12 });
+  checkInvariants(f, 12);
+  assert.ok(f.method.includes("momentum"), f.method);
+  assert.ok(f.diagnostics.backtestMape! < f.diagnostics.naiveMape!, "mejora a 'no cambia'");
+});

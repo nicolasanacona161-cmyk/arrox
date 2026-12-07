@@ -1,35 +1,70 @@
+// Examen del motor con los precios cargados: se para en cada dato de los últimos 3 años, predice solo con lo que
+// se sabía entonces y compara contra lo que de verdad pasó. La vara de medir es "el precio no cambia".
+//
+//   npm run forecast:evaluate            horizonte de la predicción actual: 12 semanas
+//   npm run forecast:evaluate -- 8
 import { prisma } from "@arrox/database";
 import { forecastProduct, InsufficientDataError, type Observation } from "@arrox/prediction";
 
 const horizon = Number(process.argv[2] ?? 12);
+const THRESHOLD = 2;
+const DAY = 86_400_000;
+const TEST_SPAN_DAYS = 3 * 365;
+const AHEAD = [1, 2, 3];
 
-function iso(d: Date) {
-  return d.toISOString().slice(0, 10);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const pad = (s: string | number, n: number) => String(s).padEnd(n);
+const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
+const cls = (p: number) => (p >= THRESHOLD ? 1 : p <= -THRESHOLD ? -1 : 0);
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+interface Score {
+  n: number;
+  err: number[];
+  naive: number[];
+  dir: number;
+  dirNaive: number;
+  inRange: number;
 }
 
-function pad(s: string | number, n: number) {
-  return String(s).padEnd(n);
-}
-
-function holdoutMape(series: Observation[], lead: Observation[] | undefined): number | null {
-  if (series.length < horizon + 8) return null;
-  const cut = series[series.length - 1 - horizon]!.date;
-  try {
-    const f = forecastProduct(series, { horizonWeeks: horizon, asOf: cut, leadingIndicator: lead });
-    const real = new Map(series.map((o) => [o.date, o.priceCop]));
-    let sum = 0;
-    let n = 0;
-    for (const p of f.series) {
-      const a = real.get(p.date);
-      if (a) {
-        sum += Math.abs(a - p.price) / a;
-        n++;
-      }
+function walkForward(series: Observation[], lead: Observation[] | undefined): Score[] {
+  const scores: Score[] = AHEAD.map(() => ({ n: 0, err: [], naive: [], dir: 0, dirNaive: 0, inRange: 0 }));
+  const lastMs = Date.parse(series.at(-1)!.date);
+  for (let i = 0; i < series.length - 1; i++) {
+    const origin = series[i]!;
+    if (lastMs - Date.parse(origin.date) > TEST_SPAN_DAYS * DAY) continue;
+    const train = series.slice(0, i + 1);
+    let f;
+    try {
+      f = forecastProduct(train, {
+        horizonWeeks: 14,
+        asOf: origin.date,
+        thresholdPct: THRESHOLD,
+        leadingIndicator: lead?.filter((o) => o.date <= origin.date),
+      });
+    } catch {
+      continue;
     }
-    return n ? sum / n : null;
-  } catch {
-    return null;
+    AHEAD.forEach((k, idx) => {
+      const target = series[i + k];
+      if (!target) return;
+      const t = Date.parse(target.date);
+      const point = f.series.reduce((b, x) =>
+        Math.abs(Date.parse(x.date) - t) < Math.abs(Date.parse(b.date) - t) ? x : b,
+      );
+      if (Math.abs(Date.parse(point.date) - t) > 7 * DAY) return;
+      const s = scores[idx]!;
+      const real = target.priceCop;
+      s.n++;
+      s.err.push(Math.abs(point.price - real) / real);
+      s.naive.push(Math.abs(origin.priceCop - real) / real);
+      const realDir = cls(((real - origin.priceCop) / origin.priceCop) * 100);
+      if (cls(((point.price - origin.priceCop) / origin.priceCop) * 100) === realDir) s.dir++;
+      if (realDir === 0) s.dirNaive++;
+      if (real >= point.lower && real <= point.upper) s.inRange++;
+    });
   }
+  return scores;
 }
 
 async function main() {
@@ -43,48 +78,36 @@ async function main() {
   const paddy = products.find((p) => p.category === "PADDY");
   const paddySeries = paddy ? toObs(paddy.prices) : undefined;
 
-  console.log(`\nEvaluación del motor — horizonte ${horizon} semanas\n`);
-  console.log(
-    pad("producto", 26) +
-      pad("sem", 5) +
-      pad("MAPE bt", 9) +
-      pad("MAPE ciego", 11) +
-      pad("tend.", 7) +
-      pad("cambio%", 9) +
-      pad("actual", 10) +
-      pad("predicho", 10) +
-      pad("fecha esp.", 12) +
-      pad("conf", 6) +
-      "paddy",
-  );
-  const details: string[] = [];
   for (const p of products) {
     const series = toObs(p.prices);
     const lead = p.category === "PADDY" ? undefined : paddySeries;
+    console.log(`\n${p.name} (${series.length} datos, ${series[0]?.date ?? "-"} → ${series.at(-1)?.date ?? "-"})`);
     try {
-      const f = forecastProduct(series, { horizonWeeks: horizon, leadingIndicator: lead });
-      const ho = holdoutMape(series, lead);
-      const bt = f.diagnostics.backtestMape;
+      const f = forecastProduct(series, { horizonWeeks: horizon, asOf: iso(new Date()), leadingIndicator: lead });
       console.log(
-        pad(p.slug, 26) +
-          pad(f.diagnostics.weeksOfHistory, 5) +
-          pad(bt === null ? "-" : (bt * 100).toFixed(2) + "%", 9) +
-          pad(ho === null ? "-" : (ho * 100).toFixed(2) + "%", 11) +
-          pad(f.trend, 7) +
-          pad(f.changePct.toFixed(2), 9) +
-          pad(f.currentPrice, 10) +
-          pad(f.predictedPrice, 10) +
-          pad(f.expectedDate ?? "-", 12) +
-          pad(f.confidence.toFixed(2), 6) +
-          (f.diagnostics.paddyLagWeeks ?? "-"),
+        `  Hoy: ${f.currentPrice} → ${f.predictedPrice} (${f.changePct.toFixed(1)} %, ${f.trend}) · rango ${f.lowerBound}–${f.upperBound} · confianza ${Math.round(f.confidence * 100)} %`,
       );
-      details.push(`\n• ${p.name} (${p.slug})\n  método: ${f.method}\n  ` + f.explanation.join("\n  "));
+      console.log(`  Método: ${f.method}`);
     } catch (e) {
-      const msg = e instanceof InsufficientDataError ? `sin datos suficientes (${e.weeks} semanas)` : String(e);
-      console.log(pad(p.slug, 26) + msg);
+      console.log(`  ${e instanceof InsufficientDataError ? `sin datos suficientes (${e.weeks} semanas)` : String(e)}`);
+      continue;
     }
+    const spacing =
+      series.length > 1
+        ? (Date.parse(series.at(-1)!.date) - Date.parse(series[0]!.date)) / (series.length - 1) / DAY
+        : 7;
+    const unit = spacing > 20 ? "mes" : "sem";
+    console.log(
+      `  ${pad("", 8)}${pad("pruebas", 9)}${pad("error", 9)}${pad("no cambia", 11)}${pad("dirección", 15)}${pad("no cambia", 11)}en el rango 80 %`,
+    );
+    walkForward(series, lead).forEach((s, idx) => {
+      if (s.n === 0) return;
+      console.log(
+        `  ${pad(`+${AHEAD[idx]} ${unit}`, 8)}${pad(s.n, 9)}${pad(pct(avg(s.err)), 9)}${pad(pct(avg(s.naive)), 11)}` +
+          `${pad(`${s.dir}/${s.n}`, 15)}${pad(`${s.dirNaive}/${s.n}`, 11)}${s.inRange}/${s.n} (${Math.round((100 * s.inRange) / s.n)} %)`,
+      );
+    });
   }
-  console.log(details.join("\n"));
 }
 
 main()

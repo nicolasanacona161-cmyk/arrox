@@ -9,6 +9,8 @@ export interface WeeklySeries {
   /** Índice de la semana del primer valor. */
   start: number;
   values: number[];
+  /** true en las semanas con dato real; false en las interpoladas. */
+  observed: boolean[];
 }
 
 export interface CleanObs {
@@ -34,7 +36,7 @@ export function cleanObservations(obs: Observation[], asOfMs: number | null): Cl
 
 /** Último precio de cada semana; interpola huecos cortos y conserva solo el tramo continuo más reciente. */
 export function toWeekly(clean: CleanObs[]): WeeklySeries {
-  if (clean.length === 0) return { start: 0, values: [] };
+  if (clean.length === 0) return { start: 0, values: [], observed: [] };
   const byWeek = new Map<number, number>();
   for (const o of clean) byWeek.set(weekIndexOfMs(o.ms), o.price);
   const weeks = [...byWeek.keys()].sort((a, b) => a - b);
@@ -42,15 +44,20 @@ export function toWeekly(clean: CleanObs[]): WeeklySeries {
   while (firstIdx > 0 && weeks[firstIdx]! - weeks[firstIdx - 1]! - 1 <= MAX_GAP_FILL) firstIdx--;
   const start = weeks[firstIdx]!;
   const values: number[] = [];
+  const observed: boolean[] = [];
   for (let i = firstIdx; i < weeks.length; i++) {
     const w = weeks[i]!;
     const v = byWeek.get(w)!;
     if (i > firstIdx) {
       const prevW = weeks[i - 1]!;
       const prevV = byWeek.get(prevW)!;
-      for (let g = prevW + 1; g < w; g++) values.push(prevV + ((v - prevV) * (g - prevW)) / (w - prevW));
+      for (let g = prevW + 1; g < w; g++) {
+        values.push(prevV + ((v - prevV) * (g - prevW)) / (w - prevW));
+        observed.push(false);
+      }
     }
     values.push(v);
+    observed.push(true);
   }
-  return { start, values };
+  return { start, values, observed };
 }
