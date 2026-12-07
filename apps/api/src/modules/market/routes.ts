@@ -18,7 +18,10 @@ export function marketRouter(): Router {
   const r = Router();
 
   r.get("/products", requireAuth, async (_req, res) => {
-    const products = await prisma.product.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+    const products = await prisma.product.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    });
     res.json(products.map(toProductDTO));
   });
 

@@ -1,8 +1,4 @@
-/**
- * Webhook de Wompi. Público, protegido por la firma del evento (checksum).
- * - Firma inválida ⇒ 401 y NO se guarda (así nadie puede "reservar" un checksum para bloquear el real).
- * - Firma válida ⇒ 200, idempotente por checksum (WebhookEvent), aunque ya se haya procesado.
- */
+/** Firma inválida: 401 y no se guarda, para que nadie pueda reservar un checksum y bloquear el real. */
 import express, { Router } from "express";
 import { z } from "zod";
 import { prisma, Prisma } from "@arrox/database";
@@ -26,7 +22,7 @@ const eventSchema = z.object({
 });
 
 async function processEvent(event: WompiEvent): Promise<void> {
-  if (event.event !== "transaction.updated") return; // otros eventos: solo se registran
+  if (event.event !== "transaction.updated") return;
   const raw = event.data.transaction;
   if (!raw || typeof raw !== "object") return;
   await applyTransactionUpdate(parseTransaction(raw as Record<string, unknown>));
@@ -73,7 +69,6 @@ export function webhooksRouter(): Router {
           },
         });
       } catch (err) {
-        // Llegó el mismo evento en paralelo: el otro proceso lo atiende.
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
           res.json({ ok: true, duplicate: true });
           return;
@@ -87,9 +82,12 @@ export function webhooksRouter(): Router {
       await prisma.webhookEvent.update({ where: { id: record.id }, data: { processedAt: new Date(), error: null } });
     } catch (err) {
       await prisma.webhookEvent
-        .update({ where: { id: record.id }, data: { error: err instanceof Error ? err.message.slice(0, 500) : "error" } })
+        .update({
+          where: { id: record.id },
+          data: { error: err instanceof Error ? err.message.slice(0, 500) : "error" },
+        })
         .catch(() => undefined);
-      throw err; // 500 ⇒ Wompi reintenta
+      throw err;
     }
     res.json({ ok: true });
   });

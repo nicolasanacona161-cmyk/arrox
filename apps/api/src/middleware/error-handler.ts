@@ -4,7 +4,6 @@ import { Prisma } from "@arrox/database";
 import { HttpError } from "../lib/errors";
 import { logger } from "../lib/logger";
 
-/** 404 para rutas inexistentes. */
 export function notFoundHandler(_req: Request, res: Response): void {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Ruta no encontrada" } });
 }
@@ -13,10 +12,6 @@ function send(res: Response, status: number, code: string, message: string, deta
   res.status(status).json({ error: { code, message, ...(details !== undefined ? { details } : {}) } });
 }
 
-/**
- * Manejador final de errores. Responde siempre con { error: { code, message, details? } }
- * y nunca envía stack ni mensajes internos al cliente (solo se registran en el log).
- */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (res.headersSent) {
     logger.error({ err }, "error después de enviar cabeceras");
@@ -34,7 +29,6 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     if (err.code === "P2025") return send(res, 404, "NOT_FOUND", "No encontrado");
     if (err.code === "P2003") return send(res, 400, "VALIDATION_ERROR", "Referencia a un registro que no existe");
   }
-  // Errores de body-parser (JSON mal formado, cuerpo muy grande).
   const type = (err as { type?: string } | null)?.type;
   if (type === "entity.parse.failed") return send(res, 400, "VALIDATION_ERROR", "El cuerpo no es un JSON válido");
   if (type === "entity.too.large") {

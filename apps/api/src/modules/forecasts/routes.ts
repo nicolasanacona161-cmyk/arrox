@@ -7,7 +7,6 @@ import { forecastInclude, toForecastDTO } from "../../lib/mappers";
 
 const VISIBLE = ["PUBLISHED", "ARCHIVED"] as const;
 
-/** Predicciones visibles para suscriptores (solo PUBLISHED y ARCHIVED). */
 export function forecastsRouter(): Router {
   const r = Router();
   r.use(requireSubscriber);

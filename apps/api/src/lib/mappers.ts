@@ -1,7 +1,3 @@
-/**
- * Mappers de modelos Prisma → DTO de @arrox/shared (lo único que sale por la API).
- * Nunca exponen passwordHash, ids internos de Wompi sensibles ni datos de otros usuarios.
- */
 import type {
   AuditLog,
   Forecast,
@@ -100,7 +96,6 @@ export function toPriceEntryDTO(e: PriceEntry): PriceEntryDTO {
   };
 }
 
-/** Prefijo de las líneas de diagnóstico guardadas en `explanation` (solo visibles para el admin). */
 export const DIAGNOSTIC_PREFIX = "[diagnóstico] ";
 
 function asStringArray(value: unknown): string[] {
@@ -164,7 +159,6 @@ export function toForecastDTO(f: ForecastFull, opts: { admin?: boolean } = {}): 
   };
 }
 
-/** `include` de Prisma para construir un ForecastDTO completo. */
 export const forecastInclude = {
   items: { include: { product: true } },
   createdBy: { select: { id: true, name: true } },
@@ -183,10 +177,7 @@ export function toNotificationDTO(n: Notification): NotificationDTO {
   };
 }
 
-export function toPaymentDTO(
-  p: Payment,
-  user?: Pick<User, "id" | "email" | "businessName"> | null,
-): PaymentDTO {
+export function toPaymentDTO(p: Payment, user?: Pick<User, "id" | "email" | "businessName"> | null): PaymentDTO {
   return {
     id: p.id,
     reference: p.reference,

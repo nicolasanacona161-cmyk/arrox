@@ -65,8 +65,10 @@ describe("facturación (Wompi mock)", () => {
   test("checkout mock aprueba y deja ACTIVE con periodo de 30 días", async () => {
     const { client, userId } = await registerTendero(server.baseUrl);
     userIds.push(userId);
-    // Prueba terminada: el periodo empieza ahora.
-    await prisma.subscription.update({ where: { userId }, data: { status: "EXPIRED", trialEndsAt: new Date(Date.now() - 1000) } });
+    await prisma.subscription.update({
+      where: { userId },
+      data: { status: "EXPIRED", trialEndsAt: new Date(Date.now() - 1000) },
+    });
 
     const res = await client.post("/billing/checkout");
     assert.equal(res.status, 200);
@@ -81,19 +83,18 @@ describe("facturación (Wompi mock)", () => {
     const sub = await client.get("/billing/subscription");
     assert.equal(sub.body.status, "ACTIVE");
     assert.equal(sub.body.hasAccess, true);
-    const days = (new Date(sub.body.currentPeriodEnd).getTime() - new Date(sub.body.currentPeriodStart).getTime()) / 86_400_000;
+    const days =
+      (new Date(sub.body.currentPeriodEnd).getTime() - new Date(sub.body.currentPeriodStart).getTime()) / 86_400_000;
     assert.equal(days, 30);
     assert.equal(sub.body.daysLeft, 30);
 
     const list = await client.get("/billing/payments");
     assert.equal(list.body.length, 1);
 
-    // Otro usuario no puede ver ese pago.
     const other = await registerTendero(server.baseUrl);
     userIds.push(other.userId);
     assert.equal((await other.client.get(`/billing/payments/${res.body.reference}`)).status, 404);
 
-    // Cancelar conserva el acceso hasta el fin del periodo; reanudar lo revierte.
     const cancel = await client.post("/billing/cancel");
     assert.equal(cancel.body.cancelAtPeriodEnd, true);
     assert.equal(cancel.body.hasAccess, true);
@@ -151,21 +152,18 @@ describe("facturación (Wompi mock)", () => {
     const tx = { id: `12345-${Date.now()}`, status: "APPROVED", amount_in_cents: 1_200_000, reference };
     const anon = new TestClient(server.baseUrl);
 
-    // Firma con otro secreto ⇒ 401 y no se registra.
     const forged = wompiEvent(tx, "secreto-equivocado");
     const bad = await anon.request("POST", "/webhooks/wompi", { body: forged, csrf: false });
     assert.equal(bad.status, 401);
     assert.equal(await prisma.webhookEvent.count({ where: { checksum: forged.signature.checksum } }), 0);
     assert.equal((await prisma.payment.findUniqueOrThrow({ where: { reference } })).status, "PENDING");
 
-    // Monto alterado con la firma original ⇒ 401.
     const good = wompiEvent(tx, TEST_EVENTS_SECRET!);
     checksums.push(good.signature.checksum);
     const tampered = structuredClone(good);
     tampered.data.transaction.amount_in_cents = 100;
     assert.equal((await anon.request("POST", "/webhooks/wompi", { body: tampered, csrf: false })).status, 401);
 
-    // Firma válida (sin cabecera CSRF: los webhooks están excluidos).
     const ok = await anon.request("POST", "/webhooks/wompi", { body: good, csrf: false });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const payment = await prisma.payment.findUniqueOrThrow({ where: { reference } });
@@ -176,17 +174,17 @@ describe("facturación (Wompi mock)", () => {
     const after1 = await prisma.subscription.findUniqueOrThrow({ where: { userId } });
     assert.equal(after1.status, "ACTIVE");
 
-    // Reenvío del mismo evento ⇒ 200, sin extender de nuevo.
     const again = await anon.request("POST", "/webhooks/wompi", { body: good, csrf: false });
     assert.equal(again.status, 200);
     assert.equal(again.body.duplicate, true);
     const after2 = await prisma.subscription.findUniqueOrThrow({ where: { userId } });
     assert.equal(after2.currentPeriodEnd?.getTime(), after1.currentPeriodEnd?.getTime());
 
-    // Mismo pago con otro evento válido (otro timestamp) ⇒ tampoco se aplica dos veces.
     const later = wompiEvent(tx, TEST_EVENTS_SECRET!);
     later.timestamp += 5;
-    later.signature.checksum = sha256Hex(`${tx.id}${tx.status}${tx.amount_in_cents}${later.timestamp}${TEST_EVENTS_SECRET}`);
+    later.signature.checksum = sha256Hex(
+      `${tx.id}${tx.status}${tx.amount_in_cents}${later.timestamp}${TEST_EVENTS_SECRET}`,
+    );
     checksums.push(later.signature.checksum);
     assert.equal((await anon.request("POST", "/webhooks/wompi", { body: later, csrf: false })).status, 200);
     const after3 = await prisma.subscription.findUniqueOrThrow({ where: { userId } });

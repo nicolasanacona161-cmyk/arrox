@@ -18,12 +18,15 @@ before(async () => {
   const a = await loginTestAdmin(server.baseUrl);
   admin = a.client;
   userIds.push(a.userId);
-  previouslyPublished = (await prisma.forecast.findMany({ where: { status: "PUBLISHED" }, select: { id: true } })).map((f) => f.id);
+  previouslyPublished = (await prisma.forecast.findMany({ where: { status: "PUBLISHED" }, select: { id: true } })).map(
+    (f) => f.id,
+  );
 });
 
 after(async () => {
-  // Deja la BD de desarrollo como estaba: borra lo creado y restaura la predicción publicada.
-  await prisma.notification.deleteMany({ where: { link: { in: forecastIds.map((id) => `/panel/predicciones/${id}`) } } });
+  await prisma.notification.deleteMany({
+    where: { link: { in: forecastIds.map((id) => `/panel/predicciones/${id}`) } },
+  });
   await prisma.outboundMessage.deleteMany({ where: { createdAt: { gte: startedAt }, channel: "WHATSAPP" } });
   await prisma.forecast.deleteMany({ where: { id: { in: forecastIds } } });
   if (previouslyPublished.length > 0) {
@@ -81,7 +84,9 @@ describe("admin", () => {
     });
     assert.equal(unknown.status, 400);
 
-    const audit = await prisma.auditLog.findMany({ where: { action: "PRICE_BULK_UPSERT", createdAt: { gte: startedAt } } });
+    const audit = await prisma.auditLog.findMany({
+      where: { action: "PRICE_BULK_UPSERT", createdAt: { gte: startedAt } },
+    });
     assert.ok(audit.length >= 2, "la carga queda auditada");
 
     const grid = await admin.get("/admin/prices/grid?weeks=4");
@@ -108,12 +113,13 @@ describe("admin", () => {
     assert.ok(forecast.headline.length >= 5);
     assert.match(forecast.headline, /subiría|bajaría|estable/);
     const item = forecast.items[0];
-    assert.ok(item.explanation.some((l: string) => l.startsWith("[diagnóstico]")), "el admin ve diagnósticos");
+    assert.ok(
+      item.explanation.some((l: string) => l.startsWith("[diagnóstico]")),
+      "el admin ve diagnósticos",
+    );
 
-    // Antes de publicar, el tendero no la ve.
     assert.equal((await tendero.client.get(`/forecasts/${forecast.id}`)).status, 404);
 
-    // Editar: cambia el precio ⇒ recalcula changePct y trend.
     const newPrice = Math.round(item.currentPrice * 1.1);
     const edit = await admin.patch(`/admin/forecasts/${forecast.id}`, {
       headline: "El bulto de arroz subiría 10 % (ajuste del analista)",
@@ -128,7 +134,6 @@ describe("admin", () => {
     const dbItem = await prisma.forecastItem.findUniqueOrThrow({ where: { id: item.id } });
     assert.equal(dbItem.modelPrice, item.predictedPrice, "modelPrice conserva el valor del motor");
 
-    // No se puede publicar sin aprobar.
     assert.equal((await admin.post(`/admin/forecasts/${forecast.id}/publish`)).status, 409);
 
     const approve = await admin.post(`/admin/forecasts/${forecast.id}/approve`);
@@ -136,7 +141,6 @@ describe("admin", () => {
     assert.equal(approve.body.status, "APPROVED");
     assert.equal(approve.body.approvedBy.name, "Admin de Prueba");
 
-    // Ya no se puede editar.
     assert.equal((await admin.patch(`/admin/forecasts/${forecast.id}`, { headline: "Otro titular" })).status, 409);
 
     const publish = await admin.post(`/admin/forecasts/${forecast.id}/publish`);
@@ -144,36 +148,39 @@ describe("admin", () => {
     assert.equal(publish.body.status, "PUBLISHED");
     assert.ok(publish.body.publishedAt);
 
-    // Las publicadas anteriores quedan archivadas.
     const stillPublished = await prisma.forecast.findMany({ where: { status: "PUBLISHED" } });
-    assert.deepEqual(stillPublished.map((f) => f.id), [forecast.id]);
+    assert.deepEqual(
+      stillPublished.map((f) => f.id),
+      [forecast.id],
+    );
 
-    // El tendero ve la notificación…
     const notifs = await tendero.client.get("/notifications");
-    const n = notifs.body.find((x: { type: string; link: string }) => x.type === "FORECAST_PUBLISHED" && x.link === `/panel/predicciones/${forecast.id}`);
+    const n = notifs.body.find(
+      (x: { type: string; link: string }) =>
+        x.type === "FORECAST_PUBLISHED" && x.link === `/panel/predicciones/${forecast.id}`,
+    );
     assert.ok(n, "notificación FORECAST_PUBLISHED");
     assert.equal(n.readAt, null);
     assert.equal((await tendero.client.post(`/notifications/${n.id}/read`)).status, 204);
     assert.equal((await tendero.client.post(`/notifications/read-all`)).status, 204);
     assert.equal((await tendero.client.get("/auth/me")).body.unreadNotifications, 0);
 
-    // …y el forecast en /market/summary (sin diagnósticos internos).
     const summary = await tendero.client.get("/market/summary");
     assert.equal(summary.status, 200);
     assert.equal(summary.body.forecast.id, forecast.id);
     assert.equal(summary.body.forecast.headline, "El bulto de arroz subiría 10 % (ajuste del analista)");
     assert.ok(summary.body.prices.length >= 1);
     assert.ok(
-      summary.body.forecast.items.every((i: { explanation: string[] }) => i.explanation.every((l) => !l.startsWith("[diagnóstico]"))),
+      summary.body.forecast.items.every((i: { explanation: string[] }) =>
+        i.explanation.every((l) => !l.startsWith("[diagnóstico]")),
+      ),
     );
     assert.equal((await tendero.client.get(`/forecasts/${forecast.id}`)).status, 200);
 
-    // WhatsApp queda encolado como SKIPPED (canal apagado).
     const outbound = await prisma.outboundMessage.findMany({ where: { userId: tendero.userId } });
     assert.equal(outbound.length, 1);
     assert.equal(outbound[0]!.status, "SKIPPED");
 
-    // Auditoría del flujo completo.
     const actions = (
       await prisma.auditLog.findMany({ where: { entity: "Forecast", entityId: forecast.id }, select: { action: true } })
     ).map((a) => a.action);

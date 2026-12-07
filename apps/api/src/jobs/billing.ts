@@ -1,7 +1,3 @@
-/**
- * Jobs de facturación (cada hora): fin de prueba, renovación, reintentos y conciliación.
- * Son idempotentes: se pueden correr varias veces sin cobrar doble.
- */
 import { prisma } from "@arrox/database";
 import { PLAN } from "@arrox/shared";
 import { addDays, DAY_MS } from "../lib/dates";
@@ -15,7 +11,6 @@ export interface JobResult {
   [key: string]: number;
 }
 
-/** 1. Fin de prueba: con fuente de pago ⇒ cobra; sin ella (o si canceló) ⇒ EXPIRED/CANCELED + aviso. */
 export async function runTrialEndJob(now = new Date()): Promise<JobResult> {
   const subs = await prisma.subscription.findMany({
     where: { status: "TRIALING", trialEndsAt: { lte: now } },
@@ -57,7 +52,6 @@ export async function runTrialEndJob(now = new Date()): Promise<JobResult> {
   return { processed: subs.length, charged, expired, canceled };
 }
 
-/** 2. Renovación: ACTIVE con periodo vencido. */
 export async function runRenewalJob(now = new Date()): Promise<JobResult> {
   const subs = await prisma.subscription.findMany({
     where: { status: "ACTIVE", currentPeriodEnd: { lte: now } },
@@ -104,7 +98,6 @@ export async function runRenewalJob(now = new Date()): Promise<JobResult> {
   return { processed: subs.length, charged, canceled, pastDue };
 }
 
-/** 3. Reintentos: PAST_DUE reintenta a las 24 h y 48 h; pasado graceDays ⇒ EXPIRED. */
 export async function runRetryJob(now = new Date()): Promise<JobResult> {
   const subs = await prisma.subscription.findMany({
     where: { status: "PAST_DUE" },
@@ -117,7 +110,7 @@ export async function runRetryJob(now = new Date()): Promise<JobResult> {
       const periodKey = sub.currentPeriodEnd ?? sub.trialEndsAt ?? sub.updatedAt;
       if (addDays(periodKey, PLAN.graceDays) <= now) {
         const hasPending = await prisma.payment.count({ where: { subscriptionId: sub.id, status: "PENDING" } });
-        if (hasPending > 0) continue; // espera la respuesta de Wompi antes de cortar
+        if (hasPending > 0) continue;
         await prisma.subscription.update({ where: { id: sub.id }, data: { status: "EXPIRED", nextRetryAt: null } });
         await notifyInApp({
           userId: sub.userId,
@@ -141,7 +134,6 @@ export async function runRetryJob(now = new Date()): Promise<JobResult> {
   return { processed: subs.length, retried, expired };
 }
 
-/** 4. Conciliación: pagos PENDING de más de 15 min ⇒ consulta su estado en Wompi. */
 export async function runReconcileJob(now = new Date()): Promise<JobResult> {
   if (getWompi().mode === "mock") return { processed: 0 };
   const pending = await prisma.payment.findMany({
@@ -156,7 +148,6 @@ export async function runReconcileJob(now = new Date()): Promise<JobResult> {
     if (after.status !== "PENDING") {
       updated++;
     } else if (!after.wompiTransactionId && now.getTime() - p.createdAt.getTime() > 2 * DAY_MS) {
-      // Checkout abierto y nunca pagado: se cierra sin avisar al usuario.
       await prisma.payment.update({
         where: { id: p.id },
         data: { status: "VOIDED", statusMessage: "Pago abandonado (sin transacción en Wompi)" },

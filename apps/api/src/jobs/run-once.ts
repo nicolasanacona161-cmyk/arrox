@@ -1,6 +1,3 @@
-/**
- * Ejecuta todos los jobs una vez y termina. Uso: `npm run jobs:run` (o un cron externo cada hora).
- */
 import { prisma } from "@arrox/database";
 import { runAllJobs } from "./index";
 

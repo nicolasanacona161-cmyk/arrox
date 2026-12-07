@@ -5,7 +5,6 @@ import { notFound } from "../../lib/errors";
 import { getAuth, param } from "../../lib/http";
 import { toNotificationDTO } from "../../lib/mappers";
 
-/** Notificaciones dentro de la página (campanita). */
 export function notificationsRouter(): Router {
   const r = Router();
   r.use(requireAuth);

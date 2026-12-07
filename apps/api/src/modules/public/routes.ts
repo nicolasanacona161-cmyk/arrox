@@ -3,7 +3,6 @@ import { prisma } from "@arrox/database";
 import { PLAN, type TeaserDTO } from "@arrox/shared";
 import { currentPrice } from "../market/service";
 
-/** Rutas públicas para la landing: sin cifras de predicción. */
 export function publicRouter(): Router {
   const r = Router();
 

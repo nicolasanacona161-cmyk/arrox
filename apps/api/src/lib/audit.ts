@@ -4,7 +4,6 @@ import { logger } from "./logger";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Registra una acción en AuditLog. Nunca incluir contraseñas ni tokens en `data`. */
 export async function audit(
   req: Request | null,
   action: string,

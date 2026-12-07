@@ -1,8 +1,3 @@
-/**
- * Puente entre la API y @arrox/notifications.
- *  - IN_APP: se persiste en la tabla Notification (con Prisma, opcionalmente dentro de una transacción).
- *  - WHATSAPP: se encola en OutboundMessage. Con el canal apagado o sin opt-in queda SKIPPED.
- */
 import { prisma, Prisma } from "@arrox/database";
 import {
   InAppChannel,
@@ -35,7 +30,6 @@ export function whatsappChannel(): WhatsAppCloudChannel {
   return whatsapp;
 }
 
-/** Notificación dentro de la página para un usuario (no lanza: se registra si falla). */
 export async function notifyInApp(msg: NotificationMessage, db: Db = prisma): Promise<void> {
   const result = await inAppChannel(db).send(msg);
   if (result.status === "FAILED") {
@@ -44,10 +38,6 @@ export async function notifyInApp(msg: NotificationMessage, db: Db = prisma): Pr
   }
 }
 
-/**
- * Encola el aviso de WhatsApp de una predicción publicada para cada usuario.
- * Estado inicial: QUEUED solo si el canal está encendido y el usuario dio opt-in; si no, SKIPPED.
- */
 export async function enqueueForecastWhatsApp(
   users: { id: string; name: string; phone: string; whatsappOptIn: boolean }[],
   headline: string,

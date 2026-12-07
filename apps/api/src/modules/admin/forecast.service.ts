@@ -1,8 +1,3 @@
-/**
- * Flujo de predicciones del admin:
- *   generate → DRAFT → (edit) → approve → APPROVED → publish → PUBLISHED (archiva la anterior)
- *   DRAFT/APPROVED → reject → REJECTED
- */
 import type { Request } from "express";
 import { prisma, Prisma, type Product, type ForecastItem } from "@arrox/database";
 import { forecastProduct, InsufficientDataError, type Observation, type ProductForecast } from "@arrox/prediction";
@@ -45,7 +40,6 @@ function lowerFirst(s: string): string {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
-/** "El bulto de arroz blanco corriente subiría 5,2 % hacia el 12 de enero". */
 export function buildHeadline(
   product: Pick<Product, "name" | "unit">,
   item: { trend: Trend; changePct: number; expectedDate: string | null; lastDate: string | null },
@@ -98,8 +92,10 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
   });
   if (products.length === 0) throw badRequest("No hay productos activos para predecir");
 
-  // El paddy verde es el indicador adelantado del resto (aunque no se incluya en el lote).
-  const paddy = await prisma.product.findFirst({ where: { category: "PADDY" }, orderBy: [{ active: "desc" }, { sortOrder: "asc" }] });
+  const paddy = await prisma.product.findFirst({
+    where: { category: "PADDY" },
+    orderBy: [{ active: "desc" }, { sortOrder: "asc" }],
+  });
   const paddySeries = paddy ? await loadSeries(paddy.id) : [];
 
   const results: { product: Product; fc: ProductForecast; lastDate: string }[] = [];
@@ -130,7 +126,11 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
     });
   }
 
-  const dataUntil = results.map((r) => r.lastDate).sort().at(-1) ?? toIsoDate(new Date());
+  const dataUntil =
+    results
+      .map((r) => r.lastDate)
+      .sort()
+      .at(-1) ?? toIsoDate(new Date());
   const lead = results.find((r) => r.product.isReference) ?? results[0]!;
   const headline = buildHeadline(
     lead.product,
@@ -198,9 +198,13 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
   return getAdminForecast(forecast.id);
 }
 
-/** Línea del resumen automático para un producto: "• Arroz premium: subiría 2,3 % (hacia el 11 de enero)." */
 function summaryLine(name: string, trend: Trend, changePct: number, expectedDate: string | null): string {
-  const dir = trend === "UP" ? `subiría ${pctEs(changePct)}` : trend === "DOWN" ? `bajaría ${pctEs(changePct)}` : "se mantendría estable";
+  const dir =
+    trend === "UP"
+      ? `subiría ${pctEs(changePct)}`
+      : trend === "DOWN"
+        ? `bajaría ${pctEs(changePct)}`
+        : "se mantendría estable";
   return `• ${name}: ${dir}${expectedDate && trend !== "STABLE" ? ` (hacia el ${formatDayEs(expectedDate)})` : ""}.`;
 }
 
@@ -232,15 +236,20 @@ export async function editForecast(req: Request, id: string, input: EditForecast
         data.predictedPrice = it.predictedPrice;
         data.changePct = changePct;
         data.trend = trendFor(changePct);
-        // Ajusta la curva para que termine en el valor del admin (rampa lineal del ajuste),
-        // así la gráfica que ve el tendero coincide con la cifra publicada.
-        const series = (current.series as unknown as { date: string; price: number; lower: number; upper: number }[]) ?? [];
+        // la curva termina en el valor del admin para que la gráfica coincida con la cifra publicada
+        const series =
+          (current.series as unknown as { date: string; price: number; lower: number; upper: number }[]) ?? [];
         const delta = it.predictedPrice - current.predictedPrice;
         if (series.length > 0 && delta !== 0) {
           const n = series.length;
           const adjusted = series.map((p, i) => {
             const shift = Math.round((delta * (i + 1)) / n);
-            return { date: p.date, price: p.price + shift, lower: Math.max(0, p.lower + shift), upper: p.upper + shift };
+            return {
+              date: p.date,
+              price: p.price + shift,
+              lower: Math.max(0, p.lower + shift),
+              upper: p.upper + shift,
+            };
           });
           const last = adjusted[n - 1]!;
           last.price = it.predictedPrice;
@@ -268,8 +277,6 @@ export async function editForecast(req: Request, id: string, input: EditForecast
       if (it.adminNote !== undefined) data.adminNote = it.adminNote;
       if (Object.keys(data).length > 0) {
         const updated = await tx.forecastItem.update({ where: { id: it.id }, data, include: { product: true } });
-        // Mantiene coherente la línea de este producto en el resumen automático
-        // (solo si el admin no envió un resumen propio en esta misma edición).
         if (input.summary === undefined) {
           const prefix = `• ${updated.product.name}:`;
           const line = summaryLine(
@@ -289,7 +296,9 @@ export async function editForecast(req: Request, id: string, input: EditForecast
         changes.push({
           itemId: it.id,
           productId: current.productId,
-          ...(data.predictedPrice !== undefined ? { predictedPrice: { from: current.predictedPrice, to: it.predictedPrice } } : {}),
+          ...(data.predictedPrice !== undefined
+            ? { predictedPrice: { from: current.predictedPrice, to: it.predictedPrice } }
+            : {}),
           ...(it.expectedDate !== undefined ? { expectedDate: it.expectedDate } : {}),
           ...(it.adminNote !== undefined ? { adminNote: true } : {}),
         });
@@ -356,7 +365,6 @@ export async function publishForecast(req: Request, id: string): Promise<Forecas
     });
     if (res.count === 0) throw conflict("Solo se puede publicar una predicción aprobada");
 
-    // Notificación dentro de la página para cada usuario con acceso (misma transacción).
     const results = await inAppChannel(tx).sendMany(
       recipients.map((u) => ({
         userId: u.id,
@@ -379,7 +387,6 @@ export async function publishForecast(req: Request, id: string): Promise<Forecas
     );
   });
 
-  // WhatsApp: se encola (SKIPPED mientras el canal esté apagado o sin opt-in). No bloquea la publicación.
   try {
     const outbound = await enqueueForecastWhatsApp(recipients, f.headline);
     logger.info({ forecastId: id, ...outbound }, "predicción publicada");

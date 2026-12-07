@@ -1,10 +1,6 @@
 import type { DeliveryResult, NotificationChannel, NotificationMessage } from "./types";
 
-/**
- * Adaptador de WhatsApp Business Platform (Cloud API de Meta).
- * Queda PREPARADO pero APAGADO: mientras `WHATSAPP_ENABLED !== "true"` no envía nada y
- * devuelve `SKIPPED`. Ver README.md para lo que falta para activarlo.
- */
+/** Apagado mientras WHATSAPP_ENABLED !== "true": no envía y devuelve SKIPPED. */
 
 export const WHATSAPP_GRAPH_VERSION = "v21.0";
 
@@ -12,9 +8,7 @@ export interface WhatsAppConfig {
   enabled: boolean;
   phoneNumberId: string;
   accessToken: string;
-  /** Plantilla aprobada para "nueva predicción publicada". */
   forecastTemplate: string;
-  /** Idioma de la plantilla tal como se aprobó en Meta. */
   templateLanguage: string;
   graphVersion?: string;
 }
@@ -29,7 +23,6 @@ export function whatsappConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Wha
   };
 }
 
-/** "300 123 4567" / "+57 3001234567" → "573001234567" (formato E.164 sin "+"). */
 export function normalizeColombianPhone(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
   if (/^3\d{9}$/.test(digits)) return `57${digits}`;
@@ -47,12 +40,10 @@ export class WhatsAppCloudChannel implements NotificationChannel {
     private readonly fetchImpl: FetchLike = (input, init) => fetch(input, init),
   ) {}
 
-  /** true solo si el canal está encendido y tiene credenciales. */
   get enabled(): boolean {
     return this.config.enabled && Boolean(this.config.phoneNumberId && this.config.accessToken);
   }
 
-  /** Motivo por el que no se enviaría (o null si se puede enviar). */
   skipReason(): string | null {
     if (!this.config.enabled) return "WhatsApp deshabilitado (WHATSAPP_ENABLED != true)";
     if (!this.config.phoneNumberId || !this.config.accessToken) {
@@ -61,7 +52,6 @@ export class WhatsAppCloudChannel implements NotificationChannel {
     return null;
   }
 
-  /** Cuerpo de la petición a la Cloud API (exportado para pruebas). */
   buildPayload(msg: NotificationMessage, to: string) {
     const template = msg.template ?? { name: this.config.forecastTemplate, bodyParams: [] };
     const params = template.bodyParams ?? [];
@@ -74,9 +64,7 @@ export class WhatsAppCloudChannel implements NotificationChannel {
         name: template.name,
         language: { code: template.language ?? this.config.templateLanguage },
         components:
-          params.length > 0
-            ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }]
-            : [],
+          params.length > 0 ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] : [],
       },
     };
   }

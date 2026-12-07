@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { logger } from "../lib/logger";
 
-/** Log de cada petición (sin query string, cookies ni cuerpo: ahí pueden ir tokens). */
 export function requestLogger(req: Request, res: Response, next: NextFunction): void {
   const start = process.hrtime.bigint();
   res.on("finish", () => {

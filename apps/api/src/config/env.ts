@@ -1,7 +1,3 @@
-/**
- * Variables de entorno validadas con zod. En producción falla al arrancar si falta algo crítico.
- * Nunca se imprime el valor de un secreto: solo el nombre de la variable con problema.
- */
 import { z } from "zod";
 
 const bool = z
@@ -22,7 +18,6 @@ const schema = z.object({
   WEB_URL: z.string().url().default("http://localhost:3000"),
   SESSION_SECRET: z.string().min(1).default("dev-secret-no-usar-en-produccion"),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
-  /** "false" | "true" | número de saltos | lista de IPs/subredes (ver Express "trust proxy"). */
   TRUST_PROXY: optionalString,
   JOBS_ENABLED: bool,
   JOBS_CRON: z.string().default("5 * * * *"),
@@ -64,7 +59,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
   const problems: string[] = [];
   if (env.WOMPI_MODE !== "mock") {
-    for (const key of ["WOMPI_PUBLIC_KEY", "WOMPI_PRIVATE_KEY", "WOMPI_INTEGRITY_SECRET", "WOMPI_EVENTS_SECRET"] as const) {
+    for (const key of [
+      "WOMPI_PUBLIC_KEY",
+      "WOMPI_PRIVATE_KEY",
+      "WOMPI_INTEGRITY_SECRET",
+      "WOMPI_EVENTS_SECRET",
+    ] as const) {
       if (!env[key]) problems.push(`${key} es obligatoria con WOMPI_MODE=${env.WOMPI_MODE}`);
     }
     const prefix = env.WOMPI_MODE === "production" ? "prod" : "test";
@@ -80,7 +80,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       problems.push("SESSION_SECRET debe tener al menos 32 caracteres aleatorios en producción");
     }
     if (env.WOMPI_MODE === "mock") problems.push("WOMPI_MODE=mock no está permitido en producción");
-    if (env.EMAIL_PROVIDER === "console") problems.push("EMAIL_PROVIDER=console no está permitido en producción (usa ses)");
+    if (env.EMAIL_PROVIDER === "console")
+      problems.push("EMAIL_PROVIDER=console no está permitido en producción (usa ses)");
     if (!env.WEB_URL.startsWith("https://")) problems.push("WEB_URL debe ser https:// en producción");
   }
   if (problems.length > 0) {

@@ -1,4 +1,3 @@
-/** Error HTTP con el formato del contrato: { error: { code, message, details? } }. */
 export type ErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHENTICATED"

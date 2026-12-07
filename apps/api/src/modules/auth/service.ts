@@ -60,7 +60,6 @@ export async function registerUser(input: RegisterInput): Promise<User> {
   });
 }
 
-/** Devuelve el usuario si las credenciales son correctas; si no, 401 con mensaje genérico. */
 export async function verifyCredentials(email: string, password: string): Promise<User> {
   const user = await prisma.user.findUnique({ where: { email } });
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
@@ -70,7 +69,6 @@ export async function verifyCredentials(email: string, password: string): Promis
   return prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 }
 
-/** Crea el token de recuperación y envía el correo. No revela si el correo existe. */
 export async function requestPasswordReset(email: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.disabledAt) return;
@@ -90,7 +88,6 @@ export async function resetPassword(token: string, password: string): Promise<vo
   }
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   await prisma.$transaction(async (tx) => {
-    // Marca el token como usado de forma atómica (evita doble uso en paralelo).
     const claimed = await tx.passwordResetToken.updateMany({
       where: { id: record.id, usedAt: null },
       data: { usedAt: new Date() },

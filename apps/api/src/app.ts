@@ -1,6 +1,3 @@
-/**
- * Construye la app Express (sin escuchar puerto) para el servidor y las pruebas.
- */
 import express, { Router, type Express } from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -29,7 +26,6 @@ export function createApp(): Express {
 
   app.use(
     helmet({
-      // API JSON: sin HTML, CSP mínima.
       contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
       crossOriginResourcePolicy: { policy: "same-site" },
     }),

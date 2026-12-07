@@ -1,10 +1,3 @@
-/**
- * Cliente de Wompi (Colombia). Documentación: https://docs.wompi.co
- *  - mock: no llama a Wompi (desarrollo y pruebas). Todo se aprueba al instante.
- *  - sandbox: https://sandbox.wompi.co/v1 con llaves pub_test_/prv_test_.
- *  - production: https://production.wompi.co/v1 con llaves pub_prod_/prv_prod_.
- * Nunca se registran llaves, tokens de tarjeta ni tokens de aceptación en los logs.
- */
 import { randomInt } from "node:crypto";
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/errors";
@@ -71,7 +64,6 @@ export interface WompiGateway {
 
 const TX_STATUSES: WompiTxStatus[] = ["PENDING", "APPROVED", "DECLINED", "VOIDED", "ERROR"];
 
-/** Normaliza el objeto `transaction` de Wompi (respuesta de la API o `data.transaction` del webhook). */
 export function parseTransaction(raw: Record<string, unknown>): WompiTransaction {
   const status = String(raw.status ?? "PENDING").toUpperCase() as WompiTxStatus;
   return {
@@ -90,7 +82,6 @@ function providerError(message = "No pudimos comunicarnos con Wompi. Intenta de 
   return new HttpError(502, "PAYMENT_PROVIDER_ERROR", message);
 }
 
-/** Etiqueta legible de la fuente de pago ("VISA •••• 4242", "Nequi •••• 1234"). */
 export function paymentSourceLabel(type: "CARD" | "NEQUI", publicData: Record<string, unknown> | undefined): string {
   if (type === "NEQUI") {
     const phone = String(publicData?.phone_number ?? "");
@@ -100,8 +91,6 @@ export function paymentSourceLabel(type: "CARD" | "NEQUI", publicData: Record<st
   const last4 = String(publicData?.last_four ?? "");
   return last4 ? `${brand} •••• ${last4}` : brand === "TARJETA" ? "Tarjeta" : brand;
 }
-
-// ───────────────────────── Cliente real (sandbox / producción) ─────────────────────────
 
 class HttpWompiGateway implements WompiGateway {
   readonly apiBaseUrl: string;
@@ -189,7 +178,11 @@ class HttpWompiGateway implements WompiGateway {
     if (status >= 400 || typeof json.data?.id !== "number") {
       logger.warn({ status, errorType: json.error?.type }, "wompi: no se pudo crear la fuente de pago");
       if (status === 422 || status === 400) {
-        throw new HttpError(400, "VALIDATION_ERROR", "Wompi rechazó el medio de pago. Revisa los datos e intenta de nuevo.");
+        throw new HttpError(
+          400,
+          "VALIDATION_ERROR",
+          "Wompi rechazó el medio de pago. Revisa los datos e intenta de nuevo.",
+        );
       }
       throw providerError();
     }
@@ -261,7 +254,12 @@ class HttpWompiGateway implements WompiGateway {
     return list.find((t) => t.status === "APPROVED") ?? list[0] ?? null;
   }
 
-  checkoutUrl(input: { reference: string; amountInCents: number; redirectUrl: string; customerEmail?: string }): string {
+  checkoutUrl(input: {
+    reference: string;
+    amountInCents: number;
+    redirectUrl: string;
+    customerEmail?: string;
+  }): string {
     const signature = integritySignature(input.reference, input.amountInCents, CURRENCY, this.integritySecret);
     const params: [string, string][] = [
       ["public-key", this.publicKey],
@@ -276,8 +274,6 @@ class HttpWompiGateway implements WompiGateway {
     return `${WOMPI_CHECKOUT_URL}?${params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}`;
   }
 }
-
-// ───────────────────────── Modo mock ─────────────────────────
 
 class MockWompiGateway implements WompiGateway {
   readonly mode = "mock" as const;
@@ -345,7 +341,6 @@ export function getWompi(): WompiGateway {
   return gateway;
 }
 
-/** Solo para pruebas: reemplaza el gateway (por ejemplo, un doble que rechaza cobros). */
 export function setWompiForTests(g: WompiGateway | null): void {
   gateway = g;
 }

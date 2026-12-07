@@ -1,6 +1,3 @@
-/**
- * Utilidades de prueba: levanta createApp() en un puerto efímero y ofrece un cliente HTTP con cookies.
- */
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -32,7 +29,6 @@ export interface ApiResponse<T = any> {
   headers: Headers;
 }
 
-/** Cliente con "cookie jar" mínimo y cabecera CSRF por defecto. */
 export class TestClient {
   private cookie: string | null = null;
   constructor(private readonly baseUrl: string) {}
@@ -102,7 +98,6 @@ export function registerBody(email: string) {
   };
 }
 
-/** Registra un tendero nuevo por la API y devuelve el cliente con sesión. */
 export async function registerTendero(baseUrl: string): Promise<{ client: TestClient; email: string; userId: string }> {
   const client = new TestClient(baseUrl);
   const email = randomEmail("tendero");
@@ -111,7 +106,6 @@ export async function registerTendero(baseUrl: string): Promise<{ client: TestCl
   return { client, email, userId: res.body.user.id };
 }
 
-/** Crea un admin de prueba directamente en BD e inicia sesión. */
 export async function loginTestAdmin(baseUrl: string): Promise<{ client: TestClient; userId: string }> {
   const email = randomEmail("admin");
   const user = await prisma.user.create({
@@ -131,7 +125,6 @@ export async function loginTestAdmin(baseUrl: string): Promise<{ client: TestCli
   return { client, userId: user.id };
 }
 
-/** Borra los usuarios de prueba (en cascada: sesiones, suscripción, pagos, notificaciones…). */
 export async function cleanupUsers(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await prisma.payment.deleteMany({ where: { userId: { in: ids } } });

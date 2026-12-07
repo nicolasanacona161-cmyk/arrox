@@ -1,7 +1,3 @@
-/**
- * Cron interno (node-cron) dentro del proceso de la API. Se activa con JOBS_ENABLED=true.
- * Usar UNA sola instancia con JOBS_ENABLED=true (o un cron externo con `npm run jobs:run`).
- */
 import cron, { type ScheduledTask } from "node-cron";
 import { env } from "../config/env";
 import { logger } from "../lib/logger";

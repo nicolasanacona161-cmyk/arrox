@@ -1,8 +1,4 @@
-/**
- * Firmas de Wompi.
- *  - Integridad (Web Checkout y transacciones): SHA256(reference + amount_in_cents + currency + integritySecret).
- *  - Eventos (webhook): SHA256(valores de signature.properties tomados de `data`, en orden + timestamp + eventsSecret).
- */
+/** Integridad: SHA256(reference + amount_in_cents + currency + secreto). Evento: SHA256(valores de signature.properties de `data`, en orden + timestamp + secreto). */
 import { safeEqual, sha256Hex } from "../../lib/crypto";
 
 export function integritySignature(
@@ -23,7 +19,6 @@ export interface WompiEvent {
   sent_at?: string;
 }
 
-/** Lee "transaction.amount_in_cents" dentro de `data`. */
 function getPath(obj: unknown, path: string): unknown {
   let cur: unknown = obj;
   for (const key of path.split(".")) {
@@ -41,7 +36,6 @@ export function computeEventChecksum(event: WompiEvent, eventsSecret: string): s
   return sha256Hex(`${values.join("")}${event.timestamp}${eventsSecret}`);
 }
 
-/** Verifica el checksum del evento en tiempo constante. */
 export function verifyEventChecksum(event: WompiEvent, eventsSecret: string): boolean {
   if (!eventsSecret) return false;
   const expected = computeEventChecksum(event, eventsSecret);

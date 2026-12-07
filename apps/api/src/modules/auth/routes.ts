@@ -8,14 +8,25 @@ import {
   updateProfileSchema,
 } from "@arrox/shared";
 import { requireAuth } from "../../middleware/auth";
-import { forgotPasswordLimiters, loginLimiter, registerLimiter, resetPasswordLimiter } from "../../middleware/rate-limit";
+import {
+  forgotPasswordLimiters,
+  loginLimiter,
+  registerLimiter,
+  resetPasswordLimiter,
+} from "../../middleware/rate-limit";
 import { clearSessionCookie, startSession } from "../../middleware/session";
 import { validateBody } from "../../middleware/validate";
 import { getAuth } from "../../lib/http";
 import { logger } from "../../lib/logger";
-import { buildMe, registerUser, requestPasswordReset, resetPassword, updateProfile, verifyCredentials } from "./service";
+import {
+  buildMe,
+  registerUser,
+  requestPasswordReset,
+  resetPassword,
+  updateProfile,
+  verifyCredentials,
+} from "./service";
 
-/** Rutas /auth/* */
 export function authRouter(): Router {
   const r = Router();
 
@@ -43,8 +54,7 @@ export function authRouter(): Router {
   });
 
   r.post("/forgot-password", validateBody(forgotPasswordSchema), ...forgotPasswordLimiters(), async (req, res) => {
-    // Se responde 204 de inmediato y el trabajo sigue en segundo plano: el tiempo de respuesta
-    // no revela si el correo existe.
+    // 204 inmediato y trabajo en segundo plano: el tiempo de respuesta no revela si el correo existe
     requestPasswordReset(req.body.email).catch((err) => logger.error({ err }, "error en forgot-password"));
     res.status(204).end();
   });
@@ -58,7 +68,6 @@ export function authRouter(): Router {
   return r;
 }
 
-/** Ruta PATCH /me */
 export function meRouter(): Router {
   const r = Router();
   r.patch("/", requireAuth, validateBody(updateProfileSchema), async (req, res) => {

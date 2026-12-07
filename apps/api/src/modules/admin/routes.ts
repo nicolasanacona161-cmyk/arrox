@@ -19,7 +19,14 @@ import { audit } from "../../lib/audit";
 import { parseIsoDate } from "../../lib/dates";
 import { notFound } from "../../lib/errors";
 import { param, parseWith } from "../../lib/http";
-import { forecastInclude, toAuditLogDTO, toForecastDTO, toPaymentDTO, toPriceEntryDTO, toProductDTO } from "../../lib/mappers";
+import {
+  forecastInclude,
+  toAuditLogDTO,
+  toForecastDTO,
+  toPaymentDTO,
+  toPriceEntryDTO,
+  toProductDTO,
+} from "../../lib/mappers";
 import {
   approveForecast,
   editForecast,
@@ -39,7 +46,6 @@ const gridQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).defa
 const forecastListQuery = z.object({ status: z.enum(FORECAST_STATUSES).optional() });
 const paymentsQuery = paginationSchema.extend({ status: z.enum(PAYMENT_STATUSES).optional() });
 
-/** Rutas /admin/* — todas exigen rol ADMIN y toda modificación queda en AuditLog. */
 export function adminRouter(): Router {
   const r = Router();
   r.use(requireAdmin);
@@ -48,7 +54,6 @@ export function adminRouter(): Router {
     res.json(await adminStats());
   });
 
-  // ── Productos ──
   r.get("/products", async (_req, res) => {
     const products = await prisma.product.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
     res.json(products.map(toProductDTO));
@@ -57,7 +62,8 @@ export function adminRouter(): Router {
   r.post("/products", validateBody(productSchema), async (req, res) => {
     const input = req.body as z.output<typeof productSchema>;
     const product = await prisma.$transaction(async (tx) => {
-      if (input.isReference) await tx.product.updateMany({ where: { isReference: true }, data: { isReference: false } });
+      if (input.isReference)
+        await tx.product.updateMany({ where: { isReference: true }, data: { isReference: false } });
       return tx.product.create({ data: { ...input, brand: input.brand ?? null } });
     });
     await audit(req, "PRODUCT_CREATE", "Product", product.id, { ...input });
@@ -70,7 +76,6 @@ export function adminRouter(): Router {
     const input = parseWith(productSchema.partial(), raw);
     const before = await prisma.product.findUnique({ where: { id } });
     if (!before) throw notFound("Producto no encontrado");
-    // `.partial()` conserva los .default(): solo se aplican los campos que llegaron en el cuerpo.
     const data = Object.fromEntries(Object.entries(input).filter(([k]) => k in raw)) as Prisma.ProductUpdateInput;
     const product = await prisma.$transaction(async (tx) => {
       if (data.isReference === true) {
@@ -82,7 +87,6 @@ export function adminRouter(): Router {
     res.json(toProductDTO(product));
   });
 
-  // ── Precios ──
   r.get("/prices", async (req, res) => {
     const q = parseWith(pricesQuery, req.query);
     const entries = await prisma.priceEntry.findMany({
@@ -116,7 +120,6 @@ export function adminRouter(): Router {
     res.status(204).end();
   });
 
-  // ── Predicciones ──
   r.post("/forecasts/generate", validateBody(generateForecastSchema), async (req, res) => {
     res.status(201).json(await generateForecast(req, req.body));
   });
@@ -152,7 +155,6 @@ export function adminRouter(): Router {
     res.json(await rejectForecast(req, param(req, "id"), req.body.reason));
   });
 
-  // ── Usuarios y suscripciones ──
   r.get("/users", async (req, res) => {
     const q = parseWith(paginationSchema, req.query);
     res.json(await listUsers(q.page, q.pageSize, q.q));
@@ -162,7 +164,6 @@ export function adminRouter(): Router {
     res.json(await adminUpdateSubscription(req, param(req, "id"), req.body));
   });
 
-  // ── Pagos ──
   r.get("/payments", async (req, res) => {
     const q = parseWith(paymentsQuery, req.query);
     const where: Prisma.PaymentWhereInput = {
@@ -190,7 +191,6 @@ export function adminRouter(): Router {
     res.json({ items: items.map((p) => toPaymentDTO(p, p.user)), page: q.page, pageSize: q.pageSize, total });
   });
 
-  // ── Auditoría ──
   r.get("/audit", async (req, res) => {
     const q = parseWith(paginationSchema, req.query);
     const where: Prisma.AuditLogWhereInput = q.q

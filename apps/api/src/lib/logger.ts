@@ -1,10 +1,6 @@
 import { pino } from "pino";
 import { env } from "../config/env";
 
-/**
- * Logger JSON (pino). Se redactan cookies, cabeceras de autorización, contraseñas y tokens:
- * nunca deben quedar en los logs.
- */
 export const logger = pino({
   level: env.LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : env.isProduction ? "info" : "debug"),
   base: { service: "arrox-api" },

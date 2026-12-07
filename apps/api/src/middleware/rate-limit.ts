@@ -14,7 +14,6 @@ function handler(message: string) {
 
 const common = { standardHeaders: "draft-8", legacyHeaders: false } as const;
 
-/** Login: 10 intentos / 15 min por IP + correo. */
 export function loginLimiter() {
   return rateLimit({
     ...common,
@@ -25,7 +24,6 @@ export function loginLimiter() {
   });
 }
 
-/** Registro: 20 cuentas / hora por IP. */
 export function registerLimiter() {
   return rateLimit({
     ...common,
@@ -36,7 +34,6 @@ export function registerLimiter() {
   });
 }
 
-/** Recuperar contraseña: 5 / hora por IP + correo y 20 / hora por IP. */
 export function forgotPasswordLimiters() {
   return [
     rateLimit({
@@ -56,7 +53,6 @@ export function forgotPasswordLimiters() {
   ];
 }
 
-/** Restablecer contraseña: 20 / hora por IP (evita fuerza bruta de tokens). */
 export function resetPasswordLimiter() {
   return rateLimit({
     ...common,
@@ -67,7 +63,6 @@ export function resetPasswordLimiter() {
   });
 }
 
-/** Límite general de la API: 600 peticiones / minuto por IP. */
 export function apiLimiter() {
   return rateLimit({
     ...common,

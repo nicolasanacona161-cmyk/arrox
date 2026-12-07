@@ -1,6 +1,3 @@
-/**
- * Arranque de la API de Arrox con cierre limpio (SIGINT/SIGTERM).
- */
 import { prisma } from "@arrox/database";
 import { env } from "./config/env";
 import { createApp } from "./app";

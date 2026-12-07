@@ -34,7 +34,6 @@ describe("jobs de facturación", () => {
     assert.ok(notif);
     assert.equal((await client.get("/market/summary")).status, 402);
 
-    // Idempotente: correrlo otra vez no crea otra notificación.
     await runTrialEndJob();
     assert.equal(await prisma.notification.count({ where: { userId, title: "Tu prueba gratis terminó" } }), 1);
   });

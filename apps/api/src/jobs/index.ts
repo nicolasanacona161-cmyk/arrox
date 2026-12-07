@@ -2,7 +2,6 @@ import { logger } from "../lib/logger";
 import { runReconcileJob, runRenewalJob, runRetryJob, runTrialEndJob, type JobResult } from "./billing";
 import { runOutboundQueueJob } from "./outbound";
 
-/** Corre todos los jobs en orden. Un job que falla no detiene a los demás. */
 export async function runAllJobs(now = new Date()): Promise<Record<string, JobResult | { error: string }>> {
   const jobs: [string, () => Promise<JobResult>][] = [
     ["finDePrueba", () => runTrialEndJob(now)],

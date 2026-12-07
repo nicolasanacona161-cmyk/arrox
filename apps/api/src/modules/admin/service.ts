@@ -25,12 +25,22 @@ export async function adminStats(): Promise<AdminStatsDTO> {
     prisma.user.count({ where: { role: "TENDERO" } }),
     prisma.user.count({ where: { createdAt: { gte: since } } }),
     prisma.subscription.groupBy({ by: ["status"], _count: { _all: true } }),
-    prisma.payment.aggregate({ where: { status: "APPROVED", createdAt: { gte: since } }, _sum: { amountInCents: true } }),
+    prisma.payment.aggregate({
+      where: { status: "APPROVED", createdAt: { gte: since } },
+      _sum: { amountInCents: true },
+    }),
     prisma.priceEntry.findFirst({ orderBy: { date: "desc" }, select: { date: true } }),
-    prisma.forecast.findFirst({ where: { publishedAt: { not: null } }, orderBy: { publishedAt: "desc" }, select: { publishedAt: true } }),
+    prisma.forecast.findFirst({
+      where: { publishedAt: { not: null } },
+      orderBy: { publishedAt: "desc" },
+      select: { publishedAt: true },
+    }),
     prisma.forecast.count({ where: { status: { in: ["DRAFT", "APPROVED"] } } }),
   ]);
-  const subscriptions = Object.fromEntries(SUBSCRIPTION_STATUSES.map((s) => [s, 0])) as Record<SubscriptionStatus, number>;
+  const subscriptions = Object.fromEntries(SUBSCRIPTION_STATUSES.map((s) => [s, 0])) as Record<
+    SubscriptionStatus,
+    number
+  >;
   for (const g of grouped) subscriptions[g.status] = g._count._all;
   const activeSubs = await prisma.subscription.aggregate({ where: { status: "ACTIVE" }, _sum: { priceCop: true } });
   return {
@@ -44,9 +54,10 @@ export async function adminStats(): Promise<AdminStatsDTO> {
   };
 }
 
-// ───────────────────────── Precios ─────────────────────────
-
-export async function bulkUpsertPrices(req: Request, input: BulkPricesInput): Promise<{ created: number; updated: number }> {
+export async function bulkUpsertPrices(
+  req: Request,
+  input: BulkPricesInput,
+): Promise<{ created: number; updated: number }> {
   // Una misma (producto, fecha) repetida en el lote: gana la última.
   const unique = new Map<string, BulkPricesInput["entries"][number]>();
   for (const e of input.entries) unique.set(`${e.productId}|${e.date}`, e);
@@ -59,7 +70,8 @@ export async function bulkUpsertPrices(req: Request, input: BulkPricesInput): Pr
 
   const today = todayIsoDate();
   const future = entries.filter((e) => e.date > today);
-  if (future.length > 0) throw badRequest("No se pueden cargar precios con fecha futura", { dates: future.map((e) => e.date) });
+  if (future.length > 0)
+    throw badRequest("No se pueden cargar precios con fecha futura", { dates: future.map((e) => e.date) });
 
   const actorId = req.auth?.user.id ?? null;
   return prisma.$transaction(
@@ -93,9 +105,17 @@ export async function bulkUpsertPrices(req: Request, input: BulkPricesInput): Pr
         });
         if (before === undefined) created++;
         else updated++;
-        if (before !== e.priceCop) changes.push({ productId: e.productId, date: e.date, from: before ?? null, to: e.priceCop });
+        if (before !== e.priceCop)
+          changes.push({ productId: e.productId, date: e.date, from: before ?? null, to: e.priceCop });
       }
-      await audit(req, "PRICE_BULK_UPSERT", "PriceEntry", null, { created, updated, changes: changes.slice(0, 500) }, tx);
+      await audit(
+        req,
+        "PRICE_BULK_UPSERT",
+        "PriceEntry",
+        null,
+        { created, updated, changes: changes.slice(0, 500) },
+        tx,
+      );
       return { created, updated };
     },
     { timeout: 60_000 },
@@ -126,8 +146,6 @@ export async function priceGrid(weeks: number): Promise<{
   }
   return { dates: [...dates].sort(), products: products.map(toProductDTO), cells };
 }
-
-// ───────────────────────── Usuarios ─────────────────────────
 
 const userInclude = { subscription: { include: { paymentSource: true } } } as const;
 type UserWithSub = Prisma.UserGetPayload<{ include: typeof userInclude }>;

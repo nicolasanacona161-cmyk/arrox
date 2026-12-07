@@ -1,4 +1,3 @@
-/** 5. Cola de salida: envía OutboundMessage QUEUED (WhatsApp cuando se active). */
 import { prisma } from "@arrox/database";
 import { logger } from "../lib/logger";
 import { whatsappChannel } from "../services/notify";
@@ -18,7 +17,7 @@ export async function runOutboundQueueJob(): Promise<JobResult> {
   let skipped = 0;
   const channel = whatsappChannel();
   for (const msg of queued) {
-    if (msg.channel !== "WHATSAPP") continue; // EMAIL por cola aún no se usa
+    if (msg.channel !== "WHATSAPP") continue;
     // El usuario pudo retirar el opt-in después de encolar.
     if (!msg.user.whatsappOptIn || msg.user.disabledAt) {
       await prisma.outboundMessage.update({ where: { id: msg.id }, data: { status: "SKIPPED", error: "Sin opt-in" } });
@@ -36,7 +35,13 @@ export async function runOutboundQueueJob(): Promise<JobResult> {
     });
     const attempts = msg.attempts + 1;
     const status =
-      result.status === "SENT" ? "SENT" : result.status === "SKIPPED" ? "SKIPPED" : attempts >= MAX_ATTEMPTS ? "FAILED" : "QUEUED";
+      result.status === "SENT"
+        ? "SENT"
+        : result.status === "SKIPPED"
+          ? "SKIPPED"
+          : attempts >= MAX_ATTEMPTS
+            ? "FAILED"
+            : "QUEUED";
     await prisma.outboundMessage.update({
       where: { id: msg.id },
       data: {

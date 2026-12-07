@@ -1,12 +1,12 @@
-/**
- * Lógica de suscripciones y pagos (Wompi). La usan las rutas de billing, el webhook y los jobs.
- * Reglas clave:
- *  - Un pago APPROVED se aplica UNA sola vez (Payment.appliedAt, dentro de una transacción de BD).
- *  - Las renovaciones usan referencias únicas por periodo (ARX-<sub>-<yyyymmdd>-<n>) y nunca se cobra
- *    si ya hay un pago PENDING o APPROVED para ese mismo periodo.
- */
+/** Un pago APPROVED se aplica una sola vez (Payment.appliedAt). Las referencias de renovación llevan el día del periodo para no cobrar dos veces. */
 import { prisma, Prisma, type Payment, type PaymentSource, type Subscription, type User } from "@arrox/database";
-import { PLAN, type CreatePaymentSourceInput, type CheckoutDTO, type SubscriptionDTO, type PaymentDTO } from "@arrox/shared";
+import {
+  PLAN,
+  type CreatePaymentSourceInput,
+  type CheckoutDTO,
+  type SubscriptionDTO,
+  type PaymentDTO,
+} from "@arrox/shared";
 import { env } from "../../config/env";
 import { addDays, compactDate, DAY_MS, maxDate } from "../../lib/dates";
 import { conflict, notFound } from "../../lib/errors";
@@ -19,7 +19,6 @@ import { subscriptionHasAccess } from "./access";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Reintentos de cobro: el inicial + a las 24 h + a las 48 h. */
 export const MAX_CHARGE_ATTEMPTS = 3;
 export const RETRY_DELAY_MS = DAY_MS;
 
@@ -37,7 +36,6 @@ export async function ensurePlan(db: Db = prisma): Promise<void> {
   });
 }
 
-/** Suscripción del usuario; si no tiene (p. ej. el admin) se crea EXPIRED, sin prueba. */
 export async function getOrCreateSubscription(userId: string): Promise<Subscription> {
   const existing = await prisma.subscription.findUnique({ where: { userId } });
   if (existing) return existing;
@@ -59,13 +57,7 @@ async function subscriptionDTOById(id: string): Promise<SubscriptionDTO> {
   return toSubscriptionDTO(sub);
 }
 
-// ───────────────────────── Aplicación de pagos ─────────────────────────
-
-/**
- * Aplica un pago aprobado a la suscripción una sola vez.
- * Nuevo periodo: desde max(ahora, fin del periodo actual, fin de la prueba vigente) + periodDays.
- * (Se respeta lo que quede de prueba para no "comerse" días ya regalados.)
- */
+/** El nuevo periodo parte de max(ahora, fin del periodo, fin de la prueba) para no perder días ya regalados. */
 export async function applyApprovedPayment(paymentId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -125,7 +117,6 @@ function isCheckoutReference(reference: string): boolean {
   return reference.startsWith("ARX-CHK-");
 }
 
-/** Cobro fallido: avisa al usuario y, si era un cobro recurrente, programa reintento / PAST_DUE. */
 async function handlePaymentFailure(payment: Payment): Promise<void> {
   await notifyInApp({
     userId: payment.userId,
@@ -148,10 +139,6 @@ async function handlePaymentFailure(payment: Payment): Promise<void> {
   });
 }
 
-/**
- * Actualiza un pago con el estado que reporta Wompi (webhook, consulta o respuesta del cobro).
- * Idempotente: aplicar dos veces el mismo APPROVED no extiende dos veces el periodo.
- */
 export async function applyTransactionUpdate(tx: WompiTransaction): Promise<Payment | null> {
   const payment = await prisma.payment.findUnique({ where: { reference: tx.reference } });
   if (!payment) {
@@ -162,7 +149,6 @@ export async function applyTransactionUpdate(tx: WompiTransaction): Promise<Paym
   let status = tx.status;
   let statusMessage = tx.statusMessage;
   if (status === "APPROVED" && (tx.amountInCents !== payment.amountInCents || tx.currency !== payment.currency)) {
-    // Nunca aplicar un pago por un monto distinto al esperado.
     logger.error(
       { reference: tx.reference, expected: payment.amountInCents, got: tx.amountInCents },
       "wompi: monto o moneda no coinciden",
@@ -196,21 +182,11 @@ export async function applyTransactionUpdate(tx: WompiTransaction): Promise<Paym
   return prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
 }
 
-// ───────────────────────── Cobros recurrentes ─────────────────────────
-
 function renewalPrefix(sub: Subscription, periodKey: Date): string {
   return `ARX-${sub.id.slice(-8).toUpperCase()}-${compactDate(periodKey)}-`;
 }
 
-/**
- * Cobra un periodo con la fuente de pago guardada.
- * `periodKey` identifica el periodo (fecha en que empieza): si ya hay un pago PENDING o APPROVED
- * con ese prefijo, no se cobra de nuevo.
- */
-export async function chargeSubscription(
-  subscriptionId: string,
-  periodKey: Date,
-): Promise<Payment | null> {
+export async function chargeSubscription(subscriptionId: string, periodKey: Date): Promise<Payment | null> {
   const sub = await prisma.subscription.findUnique({
     where: { id: subscriptionId },
     include: { user: true, paymentSource: true },
@@ -254,19 +230,15 @@ export async function chargeSubscription(
       paymentSourceId: sub.paymentSource.wompiPaymentSourceId,
     });
   } catch (err) {
-    // Error de red: el pago queda PENDING y la conciliación lo consulta por referencia.
     logger.error({ err, reference }, "no se pudo crear la transacción recurrente");
     return payment;
   }
   if (!tx.id) {
-    // Wompi rechazó la petición sin crear transacción.
     return applyTransactionUpdate({ ...tx, reference });
   }
   await prisma.payment.update({ where: { id: payment.id }, data: { wompiTransactionId: tx.id } });
   return applyTransactionUpdate(tx);
 }
-
-// ───────────────────────── Acciones del usuario ─────────────────────────
 
 export async function addPaymentSource(user: User, input: CreatePaymentSourceInput): Promise<SubscriptionDTO> {
   const sub = await getOrCreateSubscription(user.id);
@@ -280,7 +252,10 @@ export async function addPaymentSource(user: User, input: CreatePaymentSourceInp
 
   const now = new Date();
   const source: PaymentSource = await prisma.$transaction(async (tx) => {
-    await tx.paymentSource.updateMany({ where: { userId: user.id, status: "AVAILABLE" }, data: { status: "INACTIVE" } });
+    await tx.paymentSource.updateMany({
+      where: { userId: user.id, status: "AVAILABLE" },
+      data: { status: "INACTIVE" },
+    });
     const ps = await tx.paymentSource.create({
       data: {
         userId: user.id,
@@ -297,7 +272,6 @@ export async function addPaymentSource(user: User, input: CreatePaymentSourceInp
     return ps;
   });
 
-  // ¿Hay que cobrar ya? Solo si hoy no tiene acceso pagado/prueba vigente.
   const trialValid = sub.status === "TRIALING" && sub.trialEndsAt !== null && sub.trialEndsAt > now;
   const periodValid = sub.status === "ACTIVE" && sub.currentPeriodEnd !== null && sub.currentPeriodEnd > now;
   if (!trialValid && !periodValid && source.status === "AVAILABLE") {
@@ -338,7 +312,6 @@ export async function createCheckout(user: User): Promise<CheckoutDTO> {
     customerEmail: user.email,
   });
   if (wompi.mode === "mock") {
-    // Modo mock: el pago se aprueba de inmediato para poder probar todo el flujo sin llaves.
     await applyTransactionUpdate({
       id: `mock-${randomCode(12)}`,
       status: "APPROVED",
@@ -353,7 +326,6 @@ export async function createCheckout(user: User): Promise<CheckoutDTO> {
   return { checkoutUrl, reference };
 }
 
-/** Consulta el estado en Wompi de un pago PENDING y lo actualiza. */
 export async function refreshPendingPayment(payment: Payment): Promise<Payment> {
   const wompi = getWompi();
   if (payment.status !== "PENDING" || wompi.mode === "mock") return payment;
@@ -369,10 +341,6 @@ export async function refreshPendingPayment(payment: Payment): Promise<Payment> 
   }
 }
 
-/**
- * Busca un pago por nuestra referencia o por el id de transacción de Wompi
- * (Wompi redirige al resultado agregando solo `?id=<transacción>`).
- */
 export async function getPaymentForUser(userId: string, referenceOrTxId: string): Promise<PaymentDTO> {
   let payment = await prisma.payment.findFirst({
     where: { OR: [{ reference: referenceOrTxId }, { wompiTransactionId: referenceOrTxId }] },

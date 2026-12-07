@@ -58,17 +58,14 @@ describe("auth y control de acceso", () => {
     assert.ok(trialMs > 6.9 * 86_400_000 && trialMs <= 7 * 86_400_000);
     assert.equal(me.body.unreadNotifications, 1, "notificación de bienvenida");
 
-    // En BD solo queda el hash del token.
     const sessions = await prisma.session.findMany({ where: { userId: reg.body.user.id } });
     assert.equal(sessions.length, 1);
     assert.match(sessions[0]!.tokenHash, /^[a-f0-9]{64}$/);
 
-    // Correo repetido ⇒ 409
     const dup = await new TestClient(server.baseUrl).post("/auth/register", registerBody(email));
     assert.equal(dup.status, 409);
     assert.equal(dup.body.error.code, "CONFLICT");
 
-    // Logout borra la sesión
     const out = await client.post("/auth/logout");
     assert.equal(out.status, 204);
     assert.equal((await client.get("/auth/me")).status, 401);
@@ -115,7 +112,6 @@ describe("auth y control de acceso", () => {
     assert.equal(res.status, 402);
     assert.equal(res.body.error.code, "SUBSCRIPTION_REQUIRED");
     assert.equal((await client.get("/forecasts")).status, 402);
-    // Rutas solo-auth siguen funcionando
     assert.equal((await client.get("/market/products")).status, 200);
     assert.equal((await client.get("/billing/subscription")).body.hasAccess, false);
   });
@@ -158,7 +154,6 @@ describe("auth y control de acceso", () => {
     assert.equal((await anon.post("/auth/forgot-password", { email: randomEmail("nadie") })).status, 204);
     assert.equal((await anon.post("/auth/forgot-password", { email })).status, 204);
 
-    // Se crea un token conocido directamente (el real solo viaja por correo).
     const { randomToken, sha256Hex } = await import("../../lib/crypto");
     const token = randomToken();
     await prisma.passwordResetToken.create({

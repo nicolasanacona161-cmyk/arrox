@@ -31,7 +31,7 @@ export function sessionCookieOptions(): CookieOptions {
   };
 }
 
-/** Crea una sesión en BD (solo el SHA-256 del token) y pone la cookie. */
+/** En BD solo se guarda el SHA-256 del token. */
 export async function startSession(req: Request, res: Response, userId: string): Promise<void> {
   const token = randomToken(32);
   await prisma.session.create({
@@ -57,7 +57,6 @@ function readToken(req: Request): string | null {
   return null;
 }
 
-/** Carga la sesión (si existe y es válida) en req.auth. Nunca falla: los guards deciden. */
 export async function loadSession(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = readToken(req);
   if (!token) return next();
