@@ -1,5 +1,3 @@
-/** Constantes de negocio compartidas entre API y web. */
-
 export const APP_NAME = "Arrox";
 
 /** Único plan: mensual con prueba gratis. */
@@ -13,7 +11,6 @@ export const PLAN = {
   graceDays: 3,
 } as const;
 
-/** Equivalencias de peso usadas en Colombia. */
 export const KG = {
   BULTO_50KG: 50,
   ARROBA: 12.5,
@@ -49,7 +46,6 @@ export const CATEGORY_LABEL: Record<ProductCategory, string> = {
 export const SUBSCRIPTION_STATUSES = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED", "EXPIRED"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-/** Estados con acceso a los datos premium. */
 export const ACCESS_STATUSES: readonly SubscriptionStatus[] = ["TRIALING", "ACTIVE", "PAST_DUE"];
 
 export const FORECAST_STATUSES = ["DRAFT", "APPROVED", "PUBLISHED", "REJECTED", "ARCHIVED"] as const;

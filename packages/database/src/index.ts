@@ -1,7 +1,3 @@
-/**
- * Cliente Prisma compartido (API y jobs). Usa el driver adapter de `pg` (Prisma 7).
- * Uso:  import { prisma } from "@arrox/database";
- */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client";
 

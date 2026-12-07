@@ -1,7 +1,3 @@
-/**
- * Tipos de SALIDA (lo que la API devuelve). Fechas siempre como string ISO.
- * Dinero siempre en pesos colombianos enteros (COP), salvo `amountInCents` de Wompi.
- */
 import type {
   ForecastStatus,
   PaymentStatus,
@@ -59,7 +55,6 @@ export interface PaymentMethodDTO {
   status: "AVAILABLE" | "INACTIVE";
 }
 
-/** Respuesta de GET /auth/me */
 export interface MeDTO {
   user: UserDTO;
   subscription: SubscriptionDTO | null;
@@ -81,7 +76,7 @@ export interface ProductDTO {
 }
 
 export interface PricePointDTO {
-  date: string; // YYYY-MM-DD
+  date: string;
   priceCop: number;
 }
 
@@ -107,7 +102,7 @@ export interface CurrentPriceDTO {
 }
 
 export interface ForecastPointDTO {
-  date: string; // semana (lunes) YYYY-MM-DD
+  date: string;
   price: number;
   lower: number;
   upper: number;
@@ -122,16 +117,16 @@ export interface ForecastItemDTO {
   modelPrice: number;
   peakPrice: number;
   peakDate: string | null;
-  changePct: number; // (predicted - current) / current * 100
+  changePct: number;
   trend: Trend;
   /** Primera fecha en que se espera que el cambio supere el umbral (cuándo sube/baja). */
   expectedDate: string | null;
-  confidence: number; // 0..1
+  confidence: number;
   lowerBound: number;
   upperBound: number;
   series: ForecastPointDTO[];
   method: string;
-  explanation: string[]; // frases en español generadas por el motor
+  explanation: string[];
   adminNote: string | null;
 }
 
@@ -150,19 +145,17 @@ export interface ForecastDTO {
   items: ForecastItemDTO[];
 }
 
-/** GET /market/summary: lo principal del panel del tendero. */
 export interface MarketSummaryDTO {
-  asOf: string | null; // fecha del último precio cargado
+  asOf: string | null;
   prices: CurrentPriceDTO[];
-  forecast: ForecastDTO | null; // última predicción PUBLICADA
+  forecast: ForecastDTO | null;
 }
 
-/** GET /public/teaser: lo que se muestra sin suscripción. */
 export interface TeaserDTO {
   asOf: string | null;
   /** Solo el producto de referencia (bulto blanco corriente) con variación, sin predicción. */
   reference: CurrentPriceDTO | null;
-  forecastTrend: Trend | null; // sube/baja/estable, sin cifras ni fechas
+  forecastTrend: Trend | null;
   lastPublishedAt: string | null;
 }
 
@@ -181,13 +174,12 @@ export interface PaymentDTO {
   reference: string;
   amountCop: number;
   status: PaymentStatus;
-  method: string | null; // CARD, NEQUI, PSE, ...
+  method: string | null;
   wompiTransactionId: string | null;
   createdAt: string;
   user?: { id: string; email: string; businessName: string };
 }
 
-/** GET /billing/wompi/config */
 export interface WompiConfigDTO {
   mode: "mock" | "sandbox" | "production";
   publicKey: string;
@@ -209,11 +201,11 @@ export interface CheckoutDTO {
 export interface AdminStatsDTO {
   users: { total: number; tenderos: number; newLast30d: number };
   subscriptions: Record<SubscriptionStatus, number>;
-  mrrCop: number; // ACTIVE * precio
-  revenueLast30dCop: number; // pagos APPROVED últimos 30 días
+  mrrCop: number;
+  revenueLast30dCop: number;
   lastPriceDate: string | null;
   lastPublishedForecastAt: string | null;
-  pendingForecasts: number; // DRAFT + APPROVED
+  pendingForecasts: number;
 }
 
 export interface AdminUserDTO extends UserDTO {

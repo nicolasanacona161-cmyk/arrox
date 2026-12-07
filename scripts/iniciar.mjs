@@ -1,6 +1,4 @@
-// Arranque de Arrox con un solo comando (lo usa "iniciar.cmd").
-// 1) prepara .env y la base de datos la primera vez  2) levanta Postgres, API y web
-// 3) abre el navegador.  Ctrl+C (o cerrar la ventana) lo detiene todo.
+// Arranque de Arrox con un solo comando (lo usa iniciar.cmd): prepara .env y la base la primera vez, levanta Postgres, API y web, y abre el navegador.
 import { execSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,7 +42,6 @@ async function waitFor(url, timeoutMs) {
 }
 
 async function main() {
-  // ── 1. Configuración ──
   if (!fs.existsSync(path.join(root, "node_modules"))) {
     log("Instalando dependencias (solo la primera vez, tarda unos minutos)...");
     run("npm install");
@@ -55,10 +52,10 @@ async function main() {
   }
 
   for (const port of [3000, 4000]) {
-    if (await portBusy(port)) fail(`El puerto ${port} está ocupado. ¿Ya tienes Arrox abierto en otra ventana? Ciérrala y vuelve a intentar.`);
+    if (await portBusy(port))
+      fail(`El puerto ${port} está ocupado. ¿Ya tienes Arrox abierto en otra ventana? Ciérrala y vuelve a intentar.`);
   }
 
-  // ── 2. Base de datos (Postgres embebido, en .data/postgres) ──
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const firstRun = !fs.existsSync(path.join(DATA_DIR, "PG_VERSION"));
   const pg = new EmbeddedPostgres({
@@ -93,7 +90,6 @@ async function main() {
     fs.writeFileSync(SEEDED_MARK, new Date().toISOString());
   }
 
-  // ── 3. API + web ──
   log("Arrancando la API y la página...");
   const children = ["dev:api", "dev:web"].map((script) =>
     spawn(`npm run ${script}`, { shell: true, stdio: "inherit", env: process.env }),
@@ -129,7 +125,12 @@ async function main() {
 
     Para detener: cierra esta ventana o presiona Ctrl+C.
 `);
-    const opener = process.platform === "win32" ? `start "" ${URL_WEB}` : process.platform === "darwin" ? `open ${URL_WEB}` : `xdg-open ${URL_WEB}`;
+    const opener =
+      process.platform === "win32"
+        ? `start "" ${URL_WEB}`
+        : process.platform === "darwin"
+          ? `open ${URL_WEB}`
+          : `xdg-open ${URL_WEB}`;
     try {
       execSync(opener, { stdio: "ignore" });
     } catch {}

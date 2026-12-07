@@ -1,9 +1,3 @@
-/**
- * PostgreSQL real embebido para desarrollo local (no requiere Docker ni instalar Postgres).
- * Datos en <raíz>/.data/postgres. Puerto 5433 para no chocar con otro Postgres.
- *   npm run db:start   (déjalo corriendo en una terminal)
- * En producción se usa AWS RDS / Lightsail Postgres: ver infra/aws/README.md
- */
 import fs from "node:fs";
 import path from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
