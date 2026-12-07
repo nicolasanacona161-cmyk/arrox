@@ -87,7 +87,7 @@ export default function PanelInicio() {
 
           <section aria-labelledby="precios-titulo">
             <h2 id="precios-titulo" className="text-2xl sm:text-3xl">
-              Precio nacional de hoy
+              Último precio nacional
             </h2>
             <p className="mt-1 text-tinta-2">Toca un producto para verlo en la gráfica.</p>
             {data.prices.length === 0 ? (

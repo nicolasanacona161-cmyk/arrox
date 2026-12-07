@@ -11,7 +11,7 @@ import {
 } from "@arrox/shared";
 import { ACCESS_STATUSES } from "@arrox/shared";
 import { audit } from "../../lib/audit";
-import { formatDayEs, parseIsoDate, toIsoDate } from "../../lib/dates";
+import { formatDayEs, parseIsoDate, toIsoDate, todayIsoDate } from "../../lib/dates";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { logger } from "../../lib/logger";
 import { DIAGNOSTIC_PREFIX, forecastInclude, toForecastDTO } from "../../lib/mappers";
@@ -109,6 +109,8 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
       const fc = forecastProduct(series, {
         horizonWeeks: input.horizonWeeks,
         thresholdPct: TREND_THRESHOLD_PCT,
+        // Proyecta desde hoy aunque el último dato oficial sea de hace semanas (el DANE publica mensual y con rezago).
+        asOf: todayIsoDate(),
         ...(!isPaddy && paddySeries.length > 0 ? { leadingIndicator: paddySeries } : {}),
       });
       results.push({ product, fc, lastDate: series.at(-1)?.date ?? "" });

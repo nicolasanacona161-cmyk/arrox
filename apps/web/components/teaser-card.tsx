@@ -52,8 +52,8 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
                     {formatCop(ref.latest.priceCop)}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <ChangePill pct={ref.change7dPct} label="7 días" size="sm" />
-                    <ChangePill pct={ref.change30dPct} label="30 días" size="sm" />
+                    {ref.change7dPct !== null && <ChangePill pct={ref.change7dPct} label="7 días" size="sm" />}
+                    {ref.change30dPct !== null && <ChangePill pct={ref.change30dPct} label="30 días" size="sm" />}
                   </div>
                   <p className="mt-2 text-xs text-tinta-3">Precio al {fmtDayMonth(t?.asOf ?? ref.latest.date)}</p>
                 </>

@@ -30,7 +30,7 @@ Entrada (`types.ts`, `ForecastOptions`):
 - `horizonWeeks` (H): semanas a predecir. El motor acepta enteros de 1 a 52 (`engine.ts`, lanza `RangeError` fuera de ese rango). La API restringe más: de 2 a 26, con 12 por defecto (`packages/shared/src/schemas.ts`).
 - `thresholdPct`: umbral de tendencia. Por defecto `TREND_THRESHOLD_PCT = 2` (`packages/shared/src/constants.ts`); la API lo pasa explícitamente con ese mismo valor.
 - `leadingIndicator`: serie del paddy verde. La API (`apps/api/src/modules/admin/forecast.service.ts`) usa el primer producto de categoría `PADDY` y no se la pasa al propio paddy.
-- `asOf`: fecha de corte opcional. Se ignoran datos posteriores.
+- `asOf`: fecha de corte opcional. Se ignoran datos posteriores. La API pasa la fecha de hoy: como el dato mensual del DANE llega con rezago, la proyección arranca hoy y no en la fecha del último dato, y el cambio se mide contra ese último precio oficial.
 
 Salida principal (`ProductForecast`): `currentPrice`, `predictedPrice`, `peakPrice`, `peakDate`, `changePct`, `trend`, `expectedDate`, `confidence`, `lowerBound`, `upperBound`, la serie semanal con `price`, `lower`, `upper`, la etiqueta `method`, las frases `explanation` y `diagnostics`.
 
@@ -55,19 +55,19 @@ semana(fecha) = floor((díasDesde1970(fecha) − 4) / 7)
 Reglas:
 
 - **Un precio por semana:** el último precio observado en esa semana.
-- **Huecos cortos:** si faltan como máximo `MAX_GAP_FILL = 3` semanas seguidas entre dos semanas con dato, se rellenan por interpolación lineal:
+- **Huecos cortos:** si faltan como máximo `MAX_GAP_FILL = 4` semanas seguidas entre dos semanas con dato, se rellenan por interpolación lineal:
 
   $$x_g = x_a + (x_b - x_a)\cdot\frac{g - a}{b - a}$$
 
   donde `a` y `b` son las semanas con dato a cada lado del hueco.
-- **Huecos largos:** si faltan 4 o más semanas seguidas, se descarta todo lo anterior al hueco. Solo se conserva el tramo continuo más reciente.
+- **Huecos largos:** si faltan 5 o más semanas seguidas, se descarta todo lo anterior al hueco. Solo se conserva el tramo continuo más reciente.
 
 El resultado es una serie $x_1, \dots, x_n$ con un valor por semana. `n` incluye las semanas interpoladas.
 
 ### 3.3 Datos mínimos y `InsufficientDataError` (`series.ts`, `types.ts`, `engine.ts`)
 
 - `MIN_WEEKS = 8`. Si la serie semanal continua tiene menos de 8 semanas, se lanza `InsufficientDataError` con el número de semanas encontradas. La API omite ese producto y lo informa como "historial insuficiente (N semanas, mínimo 8)".
-- Un hueco de 4 o más semanas puede provocar este error aunque haya muchos datos viejos, porque solo cuenta el tramo continuo más reciente.
+- Un hueco de 5 o más semanas puede provocar este error aunque haya muchos datos viejos, porque solo cuenta el tramo continuo más reciente.
 - Otros umbrales de datos, que no generan error pero cambian el comportamiento:
   - Estacionalidad: requiere al menos `SEASONAL_MIN_WEEKS = 52` semanas y, en la práctica, entre 60 y 64 (ver 3.4).
   - Paddy: requiere al menos 8 semanas de paddy y 16 parejas de cambios semanales por rezago (ver 3.8).
@@ -276,7 +276,7 @@ Son de 2 a 5 frases, armadas con los mismos números:
 | Constante | Valor | Archivo |
 | --- | --- | --- |
 | Mínimo de semanas (`MIN_WEEKS`) | 8 | `series.ts` |
-| Hueco máximo que se interpola (`MAX_GAP_FILL`) | 3 semanas | `series.ts` |
+| Hueco máximo que se interpola (`MAX_GAP_FILL`) | 4 semanas | `series.ts` |
 | Mínimo para estacionalidad (`SEASONAL_MIN_WEEKS`) | 52 semanas (en la práctica, 60 a 64) | `models.ts` |
 | Media móvil estacional | centrada 2×52 (26 a cada lado) | `models.ts` |
 | Rango de índices estacionales | [0,7; 1,3], al menos 2 cocientes por mes y 3 meses válidos | `models.ts` |
@@ -332,7 +332,7 @@ Todos los montos están en pesos colombianos.
 
 - **Pocas variables.** El modelo solo ve el historial del propio producto y, si sirve, el del paddy. No recibe clima, importaciones, tasa de cambio, costos de transporte, decisiones de política ni noticias. Un choque que no se haya visto antes en la serie no se anticipa.
 - **La estacionalidad necesita mucho historial.** Hace falta más de un año continuo, y en la práctica entre 60 y 64 semanas, para que se active. Con dos años, cada índice mensual sale de pocos datos. Además, los índices son fijos: si la cosecha se adelanta o se atrasa un año, el modelo no lo nota. Cada índice está limitado a ±30 %.
-- **Un hueco de 4 semanas borra el pasado.** Todo lo anterior a ese hueco se descarta. Las semanas interpoladas cuentan como datos reales.
+- **Un hueco de 5 semanas borra el pasado.** Todo lo anterior a ese hueco se descarta. Las semanas interpoladas cuentan como datos reales.
 - **El MAPE reportado es optimista.** Los pesos y la decisión de usar el paddy se eligen con el mismo backtest que luego se reporta. El rezago, la correlación y la β del paddy se estiman con toda la historia, incluidas las semanas del backtest. Con series cortas (menos de $H + 15$ semanas), el backtest mide un horizonte más corto que el pedido. Hay a lo sumo 12 ventanas, todas recientes. El script `apps/api/src/scripts/evaluate-forecasts.ts` da una medida más honesta: corta los datos H semanas antes y compara a ciegas.
 - **El intervalo es aproximado.** Usa solo el error a 1 paso de Holt, supone errores normales que crecen con $\sqrt{k}$ y no incluye la incertidumbre de los otros modelos ni la del paddy. No está calibrado contra el backtest, así que el 80 % es nominal.
 - **La confianza es una regla práctica.** Es una transformación lineal del MAPE con topes, no una probabilidad.

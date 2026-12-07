@@ -42,8 +42,8 @@ export function PriceCard({
             {isPaddy ? UNIT_LABEL[p.unit] + " · " : ""}al {fmtDayMonth(price.latest.date)}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <ChangePill pct={price.change7dPct} label="7 d" size="sm" />
-            <ChangePill pct={price.change30dPct} label="30 d" size="sm" />
+            {price.change7dPct !== null && <ChangePill pct={price.change7dPct} label="7 d" size="sm" />}
+            {price.change30dPct !== null && <ChangePill pct={price.change30dPct} label="30 d" size="sm" />}
           </div>
           {eq.some(([, v]) => v !== null) && (
             <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-dashed border-linea pt-3 text-sm">

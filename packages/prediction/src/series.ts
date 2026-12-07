@@ -2,7 +2,8 @@ import { parseIsoDate, weekIndexOfMs } from "./calendar";
 import type { Observation } from "./types";
 
 export const MIN_WEEKS = 8;
-const MAX_GAP_FILL = 3;
+/** Hasta 4 semanas seguidas sin dato se interpolan: cubre series mensuales como la del DANE-SIPSA. */
+const MAX_GAP_FILL = 4;
 
 export interface WeeklySeries {
   /** Índice de la semana del primer valor. */

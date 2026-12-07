@@ -69,5 +69,5 @@ export const DISCLAIMER =
 /** Umbrales que el tendero puede escoger para sus alarmas de precio (en %). */
 export const ALERT_THRESHOLDS = [2, 3, 5, 10] as const;
 export const DEFAULT_ALERT_THRESHOLD = 3;
-/** Un precio cargado con fecha más vieja que esto no dispara alarmas (cargas de históricos). */
-export const ALERT_MAX_PRICE_AGE_DAYS = 14;
+/** Un precio con fecha más vieja que esto no dispara alarmas. El DANE publica el dato mensual días después del cierre del mes. */
+export const ALERT_MAX_PRICE_AGE_DAYS = 45;

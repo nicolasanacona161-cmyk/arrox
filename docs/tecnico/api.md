@@ -57,7 +57,7 @@ Si este documento y el código difieren, gana `@arrox/shared`.
 | PUT | `/alerts/:productId` | auth | Body `priceAlertSchema` (`active`, `thresholdPct` 1–50, `onDrop`). Devuelve la lista actualizada |
 
 Una alarma suena (notificación `PRICE_ALERT` y mensaje en la cola de WhatsApp) en dos casos, solo para usuarios con acceso:
-- Al cargar precios: si el precio nuevo es el último del producto, tiene menos de 14 días y se movió al menos `thresholdPct` frente al anterior. `lastPriceDate` evita repetirla al corregir el mismo precio.
+- Al cargar precios: si el precio nuevo es el último del producto, tiene menos de 45 días (el dato mensual del DANE sale días después del cierre del mes) y se movió al menos `thresholdPct` frente al anterior. `lastPriceDate` evita repetirla al corregir el mismo precio.
 - Al publicar una predicción: si su `changePct` para el producto supera el umbral. `lastForecastId` evita repetirla.
 
 Las bajadas solo avisan si `onDrop` es `true`. Cada tendero nuevo arranca con una alarma del 3 % sobre el producto de referencia.

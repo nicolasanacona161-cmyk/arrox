@@ -35,7 +35,7 @@ export default function HistorialPage() {
 
   return (
     <>
-      <PageTitle kicker="Historial" title="Precios de semanas pasadas" />
+      <PageTitle kicker="Historial" title="Historial de precios" />
       {products.loading && !products.data ? (
         <LoadingBlock rows={3} />
       ) : products.error ? (

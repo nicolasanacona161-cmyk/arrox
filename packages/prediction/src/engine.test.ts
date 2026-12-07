@@ -98,7 +98,18 @@ test("datos insuficientes ⇒ InsufficientDataError", () => {
   checkInvariants(ok, 4);
 });
 
-test("hueco largo (> 3 semanas) corta la serie y no inventa datos", () => {
+test("serie mensual (como la del DANE) se interpola semana a semana", () => {
+  const obs: Observation[] = [];
+  for (let m = 0; m < 36; m++) {
+    const d = new Date(Date.UTC(2023, 11 + m, 1));
+    obs.push({ date: d.toISOString().slice(0, 10), priceCop: 160_000 + 1500 * m + (m % 12 < 3 ? 4000 : 0) });
+  }
+  const f = forecastProduct(obs, { horizonWeeks: 8 });
+  checkInvariants(f, 8);
+  assert.ok(f.diagnostics.weeksOfHistory > 140, "usa los 3 años, no solo el último mes");
+});
+
+test("hueco largo (> 4 semanas) corta la serie y no inventa datos", () => {
   const viejo = weekly("2026-06-01", 20, () => 100_000);
   const nuevo = weekly("2026-11-30", 6, () => 150_000);
   assert.throws(() => forecastProduct([...viejo, ...nuevo], { horizonWeeks: 4 }), InsufficientDataError);

@@ -1,6 +1,21 @@
 # Manual del administrador de Arrox
 
-## Rutina semanal (recomendada: lunes en la mañana)
+## De dónde salen los precios
+
+La fuente oficial es el **DANE-SIPSA**, con su serie de precios del arroz y subproductos en molinos. El DANE la publica **cada mes**, unos días después de cerrar el mes, en [dane.gov.co](https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/sistema-de-informacion-de-precios-sipsa). Arrox usa tres de sus productos:
+
+| Producto en Arrox | Producto del DANE | Conversión |
+| --- | --- | --- |
+| Arroz blanco (bulto 50 kg) | Arroz blanco en bulto | precio por tonelada × 0,05 |
+| Arroz blanco empacado (arroba 12,5 kg) | Arroz blanco empacado | precio por tonelada × 0,0125 |
+| Arroz paddy verde (tonelada) | Arroz paddy verde | igual |
+
+El precio nacional es el promedio simple de los municipios que reporta el DANE ese mes. Se fecha el día 15, la mitad del mes que resume. El DANE no publica precios por marca (Diana, Roa, Florhuila) ni por calidad (excelso, premium). Por eso esos productos están ocultos hasta que tengas una fuente propia para ellos.
+
+- **Historial completo:** `npm run db:import-sipsa` descarga del DANE la serie desde 2023 y reemplaza la serie oficial ya cargada. No toca los precios que hayas escrito a mano. Las alarmas no suenan con el importador.
+- **El mes nuevo:** cuando el DANE publique, escribe el precio del mes en `/admin/precios`, con fecha del día 15. Así suenan las alarmas de los tenderos. Para calcularlo puedes volver a correr el importador y copiar el último valor.
+
+## Rutina mensual (cuando el DANE publique el mes)
 
 1. **Cargar precios** — `/admin/precios`
    - Agrega la columna de la fecha (normalmente hoy) y escribe el precio de cada producto.
