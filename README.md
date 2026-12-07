@@ -6,6 +6,7 @@ Precio nacional del arroz en Colombia y **predicción de cuándo y cuánto va a 
 
 | Carpeta | Qué hay |
 |---|---|
+| `Iniciar Arrox.cmd` | **Doble clic para abrir la página** |
 | `apps/web` | Next.js 16: landing, panel del tendero (móvil primero), panel admin |
 | `apps/api` | Express 5: auth, mercado, predicciones, pagos Wompi, webhooks, jobs de cobro |
 | `packages/database` | Prisma 7 + PostgreSQL: usuarios, sesiones, suscripciones, pagos, webhooks, precios, predicciones, notificaciones, cola WhatsApp, auditoría |
@@ -16,31 +17,33 @@ Precio nacional del arroz en Colombia y **predicción de cuándo y cuánto va a 
 | `docs/` | Arquitectura, contrato de la API, manual del admin, **costos y punto de equilibrio** |
 | `scripts/` | Arranque en desarrollo, respaldo de la base de datos |
 
-## Arrancar en tu computador
+## ▶ Abrir la página
 
-Requisitos: Node 20+ (no necesitas Docker ni instalar Postgres).
+**Doble clic en `Iniciar Arrox.cmd`** (en esta misma carpeta). Se abre una ventana negra que:
+
+1. la primera vez instala todo, crea la base de datos y carga los datos de ejemplo (tarda unos minutos);
+2. enciende la base de datos, la API y la página;
+3. abre el navegador en http://localhost:3000.
+
+Para apagarla, cierra esa ventana o presiona `Ctrl+C`. Solo necesitas tener instalado [Node.js](https://nodejs.org) (versión LTS).
+
+Desde una terminal es lo mismo:
 
 ```powershell
-npm install
-Copy-Item .env.example .env
+npm start
 ```
 
-Terminal 1 — base de datos (déjala abierta):
+> ¿Por qué no está "la página" en una sola carpeta? La página (`apps/web`) necesita la API (`apps/api`) y la base de datos para mostrar precios, así que las tres se encienden juntas desde la raíz. `Iniciar Arrox.cmd` lo hace por ti.
+
+<details>
+<summary>Arranque manual por partes (para desarrollo)</summary>
+
 ```powershell
-npm run db:start
+npm run db:start                                         # terminal 1: base de datos
+npm run db:generate; npm run db:deploy; npm run db:seed  # terminal 2, solo la primera vez
+npm run dev                                              # terminal 2: API + web
 ```
-
-Terminal 2 — la primera vez:
-```powershell
-npm run db:generate; npm run db:deploy; npm run db:seed
-```
-
-Terminal 2 — API + web:
-```powershell
-npm run dev
-```
-
-Abre http://localhost:3000
+</details>
 
 | Usuario de prueba | Correo | Contraseña |
 |---|---|---|

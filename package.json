@@ -2,7 +2,7 @@
   "name": "arrox",
   "version": "0.1.0",
   "private": true,
-  "description": "Arrox: inteligencia de precios del arroz en Colombia para tenderos (suscripción mensual).",
+  "description": "Arrox: inteligencia de precios del arroz en Colombia para tenderos (suscripciÃ³n mensual).",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -19,6 +19,7 @@
     "db:reset": "npm run reset --workspace @arrox/database",
     "dev:api": "npm run dev --workspace @arrox/api",
     "dev:web": "npm run dev --workspace @arrox/web",
+    "start": "node scripts/iniciar.mjs",
     "dev": "node scripts/dev.mjs",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
