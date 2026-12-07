@@ -86,6 +86,8 @@ export const productSchema = z.object({
   brand: z.string().trim().max(60).nullable().optional(),
   unit: z.enum(unitCodes),
   active: z.boolean().default(true),
+  /** Al marcarlo, los demás productos dejan de ser referencia. */
+  isReference: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(999).default(0),
 });
 export type ProductInput = z.infer<typeof productSchema>;

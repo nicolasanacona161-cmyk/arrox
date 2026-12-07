@@ -75,6 +75,8 @@ export interface ProductDTO {
   unit: UnitCode;
   unitKg: number;
   active: boolean;
+  /** Producto principal (se muestra gratis en la página pública y como titular). */
+  isReference: boolean;
   sortOrder: number;
 }
 
@@ -116,6 +118,8 @@ export interface ForecastItemDTO {
   product: ProductDTO;
   currentPrice: number;
   predictedPrice: number; // precio esperado al final del horizonte
+  /** Valor original del motor (antes de ajustes del admin). La API sí ajusta `series` al editar. */
+  modelPrice: number;
   peakPrice: number;
   peakDate: string | null;
   changePct: number; // (predicted - current) / current * 100
