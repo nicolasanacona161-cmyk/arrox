@@ -63,6 +63,7 @@ Los precios de ejemplo son simulados y Wompi arranca en modo `mock` (no cobra).
 
 - [Arquitectura](docs/tecnico/arquitectura.md)
 - [API](docs/tecnico/api.md)
+- [Modelo de predicción: fórmulas](docs/tecnico/modelo-de-prediccion.md)
 - [Manual del administrador](docs/operacion/manual-admin.md)
 - [Costos y punto de equilibrio](docs/negocio/costos-y-punto-de-equilibrio.md)
 - [Despliegue en AWS](infra/aws/README.md)
