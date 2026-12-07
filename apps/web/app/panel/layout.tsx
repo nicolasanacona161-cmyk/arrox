@@ -7,7 +7,7 @@ import type { MeDTO } from "@arrox/shared";
 import { Paywall } from "@/components/paywall";
 import { ErrorState, Logo, Skeleton, cx } from "@/components/ui";
 import { pluralDias } from "@/lib/format";
-import { SessionProvider, logout, useMeQuery } from "@/lib/session";
+import { SessionProvider, logout, useMeQuery, useSessionSync } from "@/lib/session";
 
 const NAV = [
   { href: "/panel", label: "Inicio", Icon: House, exact: true },
@@ -29,6 +29,7 @@ function isActive(path: string, href: string, exact?: boolean) {
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   const q = useMeQuery();
+  useSessionSync(q.reload);
   const path = usePathname();
 
   if (q.loading && !q.data) return <ShellSkeleton />;

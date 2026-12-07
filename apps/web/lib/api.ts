@@ -157,11 +157,16 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     }
     const code = body?.error?.code ?? codeForStatus(res.status);
     const message = body?.error?.message || FRIENDLY[code] || "Ocurrió un error inesperado.";
+    // Un 403 por rol suele significar que la sesión cambió en otra pestaña: que el layout revise quién es.
+    if (code === "FORBIDDEN" && typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_CHECK_EVENT));
     throw new ApiError(res.status, code, message, body?.error?.details);
   }
 
   return json as T;
 }
+
+/** Evento de ventana que pide volver a consultar GET /auth/me. */
+export const SESSION_CHECK_EVENT = "arrox:session-check";
 
 /** Mensaje en español listo para mostrar. */
 export function errorMessage(err: unknown): string {

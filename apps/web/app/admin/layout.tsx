@@ -12,10 +12,9 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { ErrorState, Logo, Skeleton, cx } from "@/components/ui";
-import { SessionProvider, logout, useMeQuery } from "@/lib/session";
+import { SessionProvider, logout, logoutTo, useMeQuery, useSessionSync } from "@/lib/session";
 
 const NAV = [
   { href: "/admin", label: "Resumen", Icon: LayoutDashboard, exact: true },
@@ -29,13 +28,10 @@ const NAV = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const q = useMeQuery();
-  const router = useRouter();
   const path = usePathname();
   const isAdmin = q.data?.user.role === "ADMIN";
-
-  useEffect(() => {
-    if (q.data && !isAdmin) router.replace("/panel");
-  }, [q.data, isAdmin, router]);
+  // Si en otra pestaña se entra con otra cuenta, esta pestaña se entera y no muestra datos viejos.
+  useSessionSync(q.reload);
 
   if (q.loading && !q.data) {
     return (
@@ -58,7 +54,33 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </main>
     );
   }
-  if (!isAdmin) return null;
+  if (!isAdmin) {
+    const { user } = q.data;
+    return (
+      <main id="contenido" className="mx-auto grid min-h-dvh max-w-lg place-items-center px-4 py-16">
+        <section className="w-full rounded-3xl border-2 border-espiga/60 bg-crudo p-6 shadow-[var(--shadow-hondo)]">
+          <p className="sello text-tinta-2">Sesión de tendero</p>
+          <h1 className="mt-2 font-display text-3xl leading-tight">Esta parte es solo para el administrador</h1>
+          <p className="mt-3 text-tinta-2">
+            Ahora estás dentro como <strong>{user.name}</strong> ({user.email}). Si entraste con esa cuenta en otra
+            pestaña, el navegador cambió la sesión en todas.
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => logoutTo(`/ingresar?next=${encodeURIComponent(path)}`)}
+              className="btn btn-primario"
+            >
+              Ingresar como administrador
+            </button>
+            <Link href="/panel" className="btn btn-borde">
+              Ir al panel del tendero
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(`${href}/`));
 

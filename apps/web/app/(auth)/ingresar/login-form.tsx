@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { Field, Notice, SubmitButton } from "@/components/ui";
 import { ApiError, api, errorMessage, safeNext } from "@/lib/api";
 import { validate } from "@/lib/forms";
+import { announceSessionChange } from "@/lib/session";
 
 export function LoginForm() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export function LoginForm() {
     setLoading(true);
     try {
       const me = await api.login(v.data);
+      announceSessionChange();
       const fallback = me.user.role === "ADMIN" ? "/admin" : "/panel";
       router.replace(safeNext(params.get("next"), fallback));
       router.refresh();

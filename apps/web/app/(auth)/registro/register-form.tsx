@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { Field, Notice, SubmitButton } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { apiFieldErrors, validate } from "@/lib/forms";
+import { announceSessionChange } from "@/lib/session";
 
 const desc = (id: string, err?: string, hint?: boolean) =>
   err ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -39,6 +40,7 @@ export function RegisterForm() {
     setLoading(true);
     try {
       await api.register(v.data);
+      announceSessionChange();
       router.replace("/panel?bienvenida=1");
       router.refresh();
     } catch (err) {
