@@ -1,7 +1,3 @@
-/**
- * Contrato del motor de predicción. La API llama a `forecastProduct` por cada producto
- * y guarda el resultado como ForecastItem (estado DRAFT) para que el admin lo revise.
- */
 import type { Trend } from "@arrox/shared";
 
 export interface Observation {
@@ -11,16 +7,12 @@ export interface Observation {
 }
 
 export interface ForecastOptions {
-  /** Semanas hacia adelante (2..26). */
   horizonWeeks: number;
-  /** Umbral (%) para decir que "sube" o "baja". Por defecto TREND_THRESHOLD_PCT. */
+  /** Umbral (%) para considerar que sube o baja; por defecto TREND_THRESHOLD_PCT. */
   thresholdPct?: number;
-  /**
-   * Serie del paddy verde (indicador adelantado). Si viene, el motor estima el rezago
-   * paddy→consumidor y ajusta/explica la predicción con esa señal.
-   */
+  /** Serie del paddy verde: se estima su rezago frente al producto y se usa para ajustar la predicción. */
   leadingIndicator?: Observation[];
-  /** Fecha de corte (YYYY-MM-DD). Por defecto la última observación. */
+  /** Fecha de corte (YYYY-MM-DD); por defecto la última observación. */
   asOf?: string;
 }
 
@@ -40,18 +32,16 @@ export interface ProductForecast {
   peakDate: string | null;
   changePct: number;
   trend: Trend;
-  /** Primera semana en que el cambio acumulado supera el umbral (null si no lo supera). */
+  /** Primera semana en que el cambio acumulado supera el umbral. */
   expectedDate: string | null;
   /** 0..1, derivada del error del backtest. */
   confidence: number;
   lowerBound: number;
   upperBound: number;
   series: ForecastPoint[];
-  /** Ej: "ensemble(holt-damped, seasonal-naive, paddy-lead)" */
   method: string;
-  /** Frases en español, claras para un tendero. */
+  /** Frases en español para el tendero. */
   explanation: string[];
-  /** Métricas del backtest para el admin. */
   diagnostics: {
     observations: number;
     weeksOfHistory: number;
@@ -60,7 +50,6 @@ export interface ProductForecast {
   };
 }
 
-/** Error lanzado cuando no hay historial suficiente (mínimo 8 semanas). */
 export class InsufficientDataError extends Error {
   constructor(public readonly weeks: number) {
     super(`Historial insuficiente: ${weeks} semanas (mínimo 8)`);
