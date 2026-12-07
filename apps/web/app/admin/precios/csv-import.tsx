@@ -23,7 +23,6 @@ function validDate(s: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** Interpreta `fecha,slug,precio` (acepta ; o tabulador, encabezado opcional, precios con puntos de miles). */
 function parse(text: string, products: ProductDTO[]): Row[] {
   const bySlug = new Map(products.map((p) => [p.slug, p]));
   const seen = new Set<string>();
@@ -33,8 +32,8 @@ function parse(text: string, products: ProductDTO[]): Row[] {
     if (!raw || raw.startsWith("#")) return;
     const sep = raw.includes("\t") ? "\t" : raw.includes(";") ? ";" : ",";
     const parts = raw.split(sep).map((x) => x.trim().replace(/^"|"$/g, ""));
-    if (i === 0 && /fecha/i.test(parts[0] ?? "")) return; // encabezado
-    // Si usan coma como separador y el precio trae comas de miles, unimos el resto.
+    if (i === 0 && /fecha/i.test(parts[0] ?? "")) return;
+    // Con coma como separador, el precio puede traer comas de miles: se une el resto.
     const [date = "", slug = "", ...rest] = parts;
     const priceText = rest.join(sep === "," ? "" : sep);
     const row: Row = { line: i + 1, raw, date, slug: slug.toLowerCase(), priceCop: parseCop(priceText) };
@@ -64,7 +63,11 @@ export function CsvImport({ products, onImported }: { products: ProductDTO[]; on
     setLoading(true);
     setResult(null);
     try {
-      const entries: PriceEntryInput[] = valid.map((r) => ({ productId: r.product!.id, date: r.date, priceCop: r.priceCop! }));
+      const entries: PriceEntryInput[] = valid.map((r) => ({
+        productId: r.product!.id,
+        date: r.date,
+        priceCop: r.priceCop!,
+      }));
       let created = 0;
       let updated = 0;
       for (let i = 0; i < entries.length; i += 2000) {
@@ -114,7 +117,12 @@ export function CsvImport({ products, onImported }: { products: ProductDTO[]; on
           </ul>
         </details>
         {result && <Notice tone={result.tone}>{result.text}</Notice>}
-        <button type="button" className="btn btn-primario w-full" disabled={!valid.length || invalid > 0 || loading} onClick={importar}>
+        <button
+          type="button"
+          className="btn btn-primario w-full"
+          disabled={!valid.length || invalid > 0 || loading}
+          onClick={importar}
+        >
           {loading ? <Spinner /> : <Upload aria-hidden="true" className="size-5" />}
           Importar {valid.length} {valid.length === 1 ? "fila" : "filas"}
         </button>

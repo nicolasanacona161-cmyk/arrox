@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  ChartLine,
-  LayoutDashboard,
-  LogOut,
-  Package,
-  Receipt,
-  ScrollText,
-  Store,
-  Tag,
-  Users,
-} from "lucide-react";
+import { ChartLine, LayoutDashboard, LogOut, Package, Receipt, ScrollText, Store, Tag, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ErrorState, Logo, Skeleton, cx } from "@/components/ui";
@@ -30,7 +20,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const q = useMeQuery();
   const path = usePathname();
   const isAdmin = q.data?.user.role === "ADMIN";
-  // Si en otra pestaña se entra con otra cuenta, esta pestaña se entera y no muestra datos viejos.
   useSessionSync(q.reload);
 
   if (q.loading && !q.data) {
@@ -82,7 +71,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(`${href}/`));
+  const active = (href: string, exact?: boolean) =>
+    exact ? path === href : path === href || path.startsWith(`${href}/`);
 
   return (
     <SessionProvider value={{ me: q.data, refresh: q.reload, setMe: q.setData }}>
@@ -93,7 +83,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Logo inverted />
               <span className="sello rounded bg-espiga-2 px-1.5 py-1 text-[0.65rem] text-tinta">Admin</span>
             </Link>
-            <button type="button" onClick={logout} className="btn btn-sm text-crudo/90 hover:bg-arrozal lg:hidden" aria-label="Salir">
+            <button
+              type="button"
+              onClick={logout}
+              className="btn btn-sm text-crudo/90 hover:bg-arrozal lg:hidden"
+              aria-label="Salir"
+            >
               <LogOut aria-hidden="true" className="size-5" />
             </button>
           </div>
@@ -120,13 +115,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </ul>
           </nav>
           <div className="mt-auto hidden space-y-2 lg:block">
-            <Link href="/panel" className="flex min-h-11 items-center gap-3 rounded-xl px-3 font-bold text-crudo/85 hover:bg-arrozal">
+            <Link
+              href="/panel"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 font-bold text-crudo/85 hover:bg-arrozal"
+            >
               <Store aria-hidden="true" className="size-5" /> Ver como tendero
             </Link>
             <div className="rounded-2xl bg-arrozal/70 p-3">
               <p className="truncate text-sm font-bold">{q.data.user.name}</p>
               <p className="truncate text-xs text-crudo/70">{q.data.user.email}</p>
-              <button type="button" onClick={logout} className="btn btn-sm mt-2 w-full bg-arrozal-900 text-crudo hover:bg-arrozal-2">
+              <button
+                type="button"
+                onClick={logout}
+                className="btn btn-sm mt-2 w-full bg-arrozal-900 text-crudo hover:bg-arrozal-2"
+              >
                 <LogOut aria-hidden="true" className="size-4" /> Salir
               </button>
             </div>

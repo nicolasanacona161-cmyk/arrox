@@ -12,10 +12,16 @@ function motivo(sub: SubscriptionDTO | null | undefined): { titulo: string; text
   switch (sub?.status) {
     case "EXPIRED":
       return sub.trialEndsAt && !sub.currentPeriodEnd
-        ? { titulo: "Tu prueba gratis terminó", texto: "Para seguir viendo el precio de hoy y la predicción, activa tu plan." }
+        ? {
+            titulo: "Tu prueba gratis terminó",
+            texto: "Para seguir viendo el precio de hoy y la predicción, activa tu plan.",
+          }
         : { titulo: "Tu suscripción venció", texto: "Renueva para volver a ver precios y predicciones." };
     case "CANCELED":
-      return { titulo: "Tu suscripción está cancelada", texto: "Puedes volver cuando quieras: activa tu plan otra vez." };
+      return {
+        titulo: "Tu suscripción está cancelada",
+        texto: "Puedes volver cuando quieras: activa tu plan otra vez.",
+      };
     case "PAST_DUE":
       return { titulo: "Tienes un pago pendiente", texto: "Paga el mes para seguir viendo la información." };
     default:
@@ -23,7 +29,6 @@ function motivo(sub: SubscriptionDTO | null | undefined): { titulo: string; text
   }
 }
 
-/** Muro de pago: teaser real + bloque claro para pagar. */
 export function Paywall({ subscription }: { subscription?: SubscriptionDTO | null }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -11,7 +11,7 @@ import {
   type ProductDTO,
   type UnitCode,
 } from "@arrox/shared";
-import { AdminTitle } from "@/components/admin-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
 import { Badge, EmptyState, ErrorState, Field, LoadingBlock, Modal, Notice, SubmitButton } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { apiFieldErrors, validate } from "@/lib/forms";
@@ -41,7 +41,14 @@ export default function AdminProductos() {
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={q.reload} />
       ) : !q.data?.length ? (
-        <EmptyState title="Aún no hay productos" action={<button type="button" className="btn btn-primario" onClick={() => setEditing("new")}>Crear el primero</button>}>
+        <EmptyState
+          title="Aún no hay productos"
+          action={
+            <button type="button" className="btn btn-primario" onClick={() => setEditing("new")}>
+              Crear el primero
+            </button>
+          }
+        >
           Crea los productos (bulto corriente, excelso, marcas, paddy…) para empezar a cargar precios.
         </EmptyState>
       ) : (
@@ -82,7 +89,12 @@ export default function AdminProductos() {
                       )}
                     </td>
                     <td>
-                      <button type="button" className="btn btn-suave btn-sm" onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}>
+                      <button
+                        type="button"
+                        className="btn btn-suave btn-sm"
+                        onClick={() => setEditing(p)}
+                        aria-label={`Editar ${p.name}`}
+                      >
                         <Pencil aria-hidden="true" className="size-4" /> Editar
                       </button>
                     </td>
@@ -93,7 +105,12 @@ export default function AdminProductos() {
         </div>
       )}
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "Nuevo producto" : "Editar producto"} wide>
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === "new" ? "Nuevo producto" : "Editar producto"}
+        wide
+      >
         {editing !== null && (
           <ProductForm
             product={editing === "new" ? null : editing}
@@ -113,7 +130,15 @@ export default function AdminProductos() {
   );
 }
 
-function ProductForm({ product, nextOrder, onSaved }: { product: ProductDTO | null; nextOrder: number; onSaved: (p: ProductDTO) => void }) {
+function ProductForm({
+  product,
+  nextOrder,
+  onSaved,
+}: {
+  product: ProductDTO | null;
+  nextOrder: number;
+  onSaved: (p: ProductDTO) => void;
+}) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -155,10 +180,24 @@ function ProductForm({ product, nextOrder, onSaved }: { product: ProductDTO | nu
       {formError && <Notice tone="error">{formError}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="name" label="Nombre" error={errors.name}>
-          <input id="name" name="name" defaultValue={product?.name} className="campo" aria-invalid={!!errors.name} aria-describedby={d("name")} />
+          <input
+            id="name"
+            name="name"
+            defaultValue={product?.name}
+            className="campo"
+            aria-invalid={!!errors.name}
+            aria-describedby={d("name")}
+          />
         </Field>
         <Field id="slug" label="Slug (para el CSV)" error={errors.slug} hint="minúsculas, números y guiones">
-          <input id="slug" name="slug" defaultValue={product?.slug} className="campo font-mono" aria-invalid={!!errors.slug} aria-describedby={d("slug", true)} />
+          <input
+            id="slug"
+            name="slug"
+            defaultValue={product?.slug}
+            className="campo font-mono"
+            aria-invalid={!!errors.slug}
+            aria-describedby={d("slug", true)}
+          />
         </Field>
         <Field id="category" label="Categoría" error={errors.category}>
           <select id="category" name="category" defaultValue={product?.category ?? "CORRIENTE"} className="campo">
@@ -170,7 +209,13 @@ function ProductForm({ product, nextOrder, onSaved }: { product: ProductDTO | nu
           </select>
         </Field>
         <Field id="brand" label="Marca (opcional)" error={errors.brand}>
-          <input id="brand" name="brand" defaultValue={product?.brand ?? ""} placeholder="Diana, Roa, Florhuila…" className="campo" />
+          <input
+            id="brand"
+            name="brand"
+            defaultValue={product?.brand ?? ""}
+            placeholder="Diana, Roa, Florhuila…"
+            className="campo"
+          />
         </Field>
         <Field id="unit" label="Unidad de precio" error={errors.unit}>
           <select id="unit" name="unit" defaultValue={product?.unit ?? "BULTO_50KG"} className="campo">
@@ -182,16 +227,36 @@ function ProductForm({ product, nextOrder, onSaved }: { product: ProductDTO | nu
           </select>
         </Field>
         <Field id="sortOrder" label="Orden" error={errors.sortOrder}>
-          <input id="sortOrder" name="sortOrder" type="number" min={0} max={999} defaultValue={product?.sortOrder ?? nextOrder} className="campo num" />
+          <input
+            id="sortOrder"
+            name="sortOrder"
+            type="number"
+            min={0}
+            max={999}
+            defaultValue={product?.sortOrder ?? nextOrder}
+            className="campo num"
+          />
         </Field>
       </div>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="size-6 accent-[#1d4a2c]" />
+        <input
+          type="checkbox"
+          name="active"
+          defaultChecked={product?.active ?? true}
+          className="size-6 accent-[#1d4a2c]"
+        />
         <span className="font-bold">Activo (visible para los tenderos)</span>
       </label>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <input type="checkbox" name="isReference" defaultChecked={product?.isReference ?? false} className="size-6 accent-[#1d4a2c]" />
-        <span className="font-bold">Producto de referencia (se muestra gratis en la página pública; solo puede haber uno)</span>
+        <input
+          type="checkbox"
+          name="isReference"
+          defaultChecked={product?.isReference ?? false}
+          className="size-6 accent-[#1d4a2c]"
+        />
+        <span className="font-bold">
+          Producto de referencia (se muestra gratis en la página pública; solo puede haber uno)
+        </span>
       </label>
       <div className="flex justify-end">
         <SubmitButton loading={loading}>{product ? "Guardar cambios" : "Crear producto"}</SubmitButton>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { AdminTitle, Pagination, SearchBox } from "@/components/admin-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { Pagination, SearchBox } from "@/components/admin/list-controls";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
@@ -10,7 +11,9 @@ import { useApi } from "@/lib/use-api";
 export default function AdminAuditoria() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const q = useApi(`admin-audit:${page}:${search}`, () => api.admin.audit({ page, pageSize: 30, q: search || undefined }));
+  const q = useApi(`admin-audit:${page}:${search}`, () =>
+    api.admin.audit({ page, pageSize: 30, q: search || undefined }),
+  );
   const onSearch = useCallback((v: string) => {
     setSearch(v);
     setPage(1);

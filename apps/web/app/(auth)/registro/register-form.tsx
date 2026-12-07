@@ -10,8 +10,7 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { apiFieldErrors, validate } from "@/lib/forms";
 import { announceSessionChange } from "@/lib/session";
 
-const desc = (id: string, err?: string, hint?: boolean) =>
-  err ? `${id}-error` : hint ? `${id}-hint` : undefined;
+const desc = (id: string, err?: string, hint?: boolean) => (err ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
 export function RegisterForm() {
   const router = useRouter();
@@ -59,7 +58,14 @@ export function RegisterForm() {
     <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
       {formError && <Notice tone="error">{formError}</Notice>}
       <Field id="name" label="Tu nombre" error={errors.name}>
-        <input id="name" name="name" autoComplete="name" className="campo" aria-invalid={!!errors.name} aria-describedby={desc("name", errors.name)} />
+        <input
+          id="name"
+          name="name"
+          autoComplete="name"
+          className="campo"
+          aria-invalid={!!errors.name}
+          aria-describedby={desc("name", errors.name)}
+        />
       </Field>
       <Field id="businessName" label="Nombre de la tienda" error={errors.businessName}>
         <input
@@ -88,7 +94,14 @@ export function RegisterForm() {
           />
         </Field>
         <Field id="city" label="Ciudad o municipio" error={errors.city}>
-          <input id="city" name="city" autoComplete="address-level2" className="campo" aria-invalid={!!errors.city} aria-describedby={desc("city", errors.city)} />
+          <input
+            id="city"
+            name="city"
+            autoComplete="address-level2"
+            className="campo"
+            aria-invalid={!!errors.city}
+            aria-describedby={desc("city", errors.city)}
+          />
         </Field>
       </div>
       <Field id="email" label="Correo electrónico" error={errors.email}>

@@ -5,16 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { DISCLAIMER } from "@arrox/shared";
-import {
-  ForecastHero,
-  MarginCalculator,
-  PageTitle,
-  PanelError,
-  PriceCard,
-  ProductPicker,
-  Recommendation,
-  mainItem,
-} from "@/components/panel-bits";
+import { ForecastHero, Recommendation, mainItem } from "@/components/panel/forecast-hero";
+import { MarginCalculator } from "@/components/panel/margin-calculator";
+import { PageTitle, PanelError } from "@/components/panel/panel-header";
+import { PriceCard } from "@/components/panel/price-card";
+import { ProductPicker } from "@/components/panel/product-picker";
 import { PriceChart } from "@/components/price-chart";
 import { Disclaimer, EmptyState, Notice, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -44,7 +39,6 @@ export default function PanelInicio() {
       ? current.latest?.priceCop
       : data?.prices.find((p) => p.product.unit === "BULTO_50KG" && p.product.category !== "PADDY")?.latest?.priceCop;
 
-  // "Doña Marta" → "Doña Marta"; "Juan Pérez" → "Juan"
   const [w1 = "", w2 = ""] = me.user.name.trim().split(/\s+/);
   const firstName = /^(don|doña|dona|sr\.?|sra\.?|señor|señora)$/i.test(w1) && w2 ? `${w1} ${w2}` : w1;
 
@@ -71,12 +65,14 @@ export default function PanelInicio() {
         <PanelError error={summary.error} onRetry={summary.reload} />
       ) : data ? (
         <div className="space-y-8">
-          {/* Predicción publicada */}
           {forecast ? (
             <div className="space-y-4">
               <ForecastHero forecast={forecast} item={principal} />
               {principal && <Recommendation item={fcItem ?? principal} />}
-              <Link href={`/panel/predicciones/${forecast.id}`} className="enlace inline-flex min-h-11 items-center gap-1">
+              <Link
+                href={`/panel/predicciones/${forecast.id}`}
+                className="enlace inline-flex min-h-11 items-center gap-1"
+              >
                 Ver la predicción completa de todos los productos <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>
@@ -87,7 +83,6 @@ export default function PanelInicio() {
             </EmptyState>
           )}
 
-          {/* Precios actuales */}
           <section aria-labelledby="precios-titulo">
             <h2 id="precios-titulo" className="text-2xl sm:text-3xl">
               Precio nacional de hoy
@@ -95,7 +90,9 @@ export default function PanelInicio() {
             <p className="mt-1 text-tinta-2">Toca un producto para verlo en la gráfica.</p>
             {data.prices.length === 0 ? (
               <div className="mt-4">
-                <EmptyState title="Todavía no hay precios cargados">Vuelve pronto: estamos cargando los primeros datos.</EmptyState>
+                <EmptyState title="Todavía no hay precios cargados">
+                  Vuelve pronto: estamos cargando los primeros datos.
+                </EmptyState>
               </div>
             ) : (
               <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3">
@@ -111,7 +108,6 @@ export default function PanelInicio() {
             )}
           </section>
 
-          {/* Gráfica */}
           {productId && (
             <section aria-labelledby="grafica-titulo" className="tarjeta p-4 sm:p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">

@@ -2,7 +2,8 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { PageTitle, PanelError, mainItem, movementPhrase } from "@/components/panel-bits";
+import { PageTitle, PanelError } from "@/components/panel/panel-header";
+import { mainItem, movementPhrase } from "@/components/panel/forecast-hero";
 import { ChangePill, Disclaimer, EmptyState, ForecastBadge, LoadingBlock } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
@@ -50,7 +51,10 @@ export default function PrediccionesPage() {
                       </div>
                     )}
                   </div>
-                  <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-tinta-3 transition-transform group-hover:translate-x-1" />
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-6 shrink-0 text-tinta-3 transition-transform group-hover:translate-x-1"
+                  />
                 </Link>
               </li>
             );

@@ -10,7 +10,8 @@ export default function TerminosPage() {
     <LegalPage title="Términos y condiciones" updated="[fecha de publicación]">
       <p>
         Estos términos regulan el uso de Arrox (la «Plataforma»), operada por [Razón social], identificada con NIT
-        [número], con domicilio en [ciudad], Colombia (en adelante, «Arrox»). Al crear una cuenta aceptas estos términos.
+        [número], con domicilio en [ciudad], Colombia (en adelante, «Arrox»). Al crear una cuenta aceptas estos
+        términos.
       </p>
 
       <h2>1. Qué ofrece Arrox</h2>
@@ -22,7 +23,9 @@ export default function TerminosPage() {
       <h2>2. Las predicciones no son una garantía</h2>
       <p>{DISCLAIMER}</p>
       <ul>
-        <li>La información es de carácter informativo y no constituye asesoría financiera, comercial ni de inversión.</li>
+        <li>
+          La información es de carácter informativo y no constituye asesoría financiera, comercial ni de inversión.
+        </li>
         <li>Las decisiones de compra, venta o fijación de precios son responsabilidad exclusiva del usuario.</li>
         <li>
           Arrox no responde por pérdidas o lucro cesante derivados del uso de la información, salvo dolo o culpa grave.
@@ -34,8 +37,8 @@ export default function TerminosPage() {
         <li>Debes ser mayor de edad y entregar datos veraces.</li>
         <li>La cuenta es personal; eres responsable de cuidar tu contraseña.</li>
         <li>
-          No está permitido revender, copiar masivamente o redistribuir la información de la Plataforma sin
-          autorización escrita.
+          No está permitido revender, copiar masivamente o redistribuir la información de la Plataforma sin autorización
+          escrita.
         </li>
       </ul>
 

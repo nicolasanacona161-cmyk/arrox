@@ -5,7 +5,6 @@ import { Logo } from "@/components/ui";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
-      {/* Panel decorativo (escritorio) */}
       <aside className="relative hidden overflow-hidden bg-arrozal p-12 text-crudo lg:flex lg:flex-col lg:justify-between">
         <Link href="/" aria-label="Arrox, ir al inicio" className="w-fit rounded-xl">
           <Logo inverted />
@@ -19,7 +18,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </p>
         </div>
         <p className="relative z-10 max-w-md text-sm text-crudo/70">{DISCLAIMER}</p>
-        <svg aria-hidden="true" viewBox="0 0 400 400" className="absolute -bottom-16 -right-16 size-[28rem] text-arrozal-2">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 400 400"
+          className="absolute -bottom-16 -right-16 size-[28rem] text-arrozal-2"
+        >
           {Array.from({ length: 9 }).map((_, i) => (
             <path
               key={i}
@@ -50,7 +53,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <Logo />
           </Link>
         </header>
-        <main id="contenido" className="flex flex-1 items-start justify-center px-4 pb-12 pt-4 sm:px-8 lg:items-center lg:pt-12">
+        <main
+          id="contenido"
+          className="flex flex-1 items-start justify-center px-4 pb-12 pt-4 sm:px-8 lg:items-center lg:pt-12"
+        >
           <div className="w-full max-w-md animate-subir">{children}</div>
         </main>
       </div>

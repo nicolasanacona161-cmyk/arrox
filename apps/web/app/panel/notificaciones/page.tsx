@@ -4,7 +4,7 @@ import { Bell, ChartLine, CheckCheck, CreditCard, Info, Tag } from "lucide-react
 import Link from "next/link";
 import { useState } from "react";
 import type { NotificationDTO } from "@arrox/shared";
-import { PageTitle } from "@/components/panel-bits";
+import { PageTitle } from "@/components/panel/panel-header";
 import { EmptyState, ErrorState, LoadingBlock, Notice, cx } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtRelative } from "@/lib/format";
@@ -18,7 +18,7 @@ const ICON: Record<NotificationDTO["type"], typeof Bell> = {
   SYSTEM: Info,
 };
 
-/** Solo enlaces internos: el texto de las notificaciones viene de la API. */
+// Solo enlaces internos: el texto de las notificaciones viene de la API.
 function internal(link: string | null) {
   return link && link.startsWith("/") && !link.startsWith("//") ? link : null;
 }
@@ -127,7 +127,12 @@ export default function NotificacionesPage() {
                     {body}
                   </Link>
                 ) : (
-                  <button type="button" className={cls} onClick={() => void markOne(n)} aria-label={n.readAt ? undefined : `${n.title}. Marcar como leída`}>
+                  <button
+                    type="button"
+                    className={cls}
+                    onClick={() => void markOne(n)}
+                    aria-label={n.readAt ? undefined : `${n.title}. Marcar como leída`}
+                  >
                     {body}
                   </button>
                 )}

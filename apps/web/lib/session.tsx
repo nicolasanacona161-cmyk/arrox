@@ -14,16 +14,11 @@ interface SessionValue {
 const SessionContext = createContext<SessionValue | null>(null);
 const CHANNEL = "arrox-session";
 
-/** Carga GET /auth/me una vez para todo el panel o el admin. 401 => /ingresar (lo hace useApi). */
 export function useMeQuery() {
   return useApi<MeDTO>("me", api.me);
 }
 
-/**
- * La cookie de sesión es la misma para todas las pestañas. Si en otra pestaña se entra con
- * otra cuenta o se sale, esta pestaña vuelve a preguntar quién es:
- * al recibir el aviso de otra pestaña, al volver a la pestaña y cuando la API responde 403.
- */
+// La cookie es compartida entre pestañas: se vuelve a consultar /auth/me al recibir aviso de otra pestaña, al recuperar el foco y ante un 403.
 export function useSessionSync(reload: () => Promise<void>) {
   useEffect(() => {
     const check = () => void reload();
@@ -42,7 +37,6 @@ export function useSessionSync(reload: () => Promise<void>) {
   }, [reload]);
 }
 
-/** Avisa a las demás pestañas que la sesión cambió (ingreso, registro o salida). */
 export function announceSessionChange() {
   if (typeof BroadcastChannel === "undefined") return;
   const channel = new BroadcastChannel(CHANNEL);
@@ -60,18 +54,14 @@ export function useSession(): SessionValue {
   return ctx;
 }
 
-/** Cierra sesión y va al inicio. (Se usa directo en onClick, por eso no recibe parámetros.) */
 export function logout() {
   return logoutTo("/");
 }
 
-/** Cierra sesión y va a `next` (ruta interna). */
 export async function logoutTo(next: string) {
   try {
     await api.logout();
-  } catch {
-    // aunque falle, salimos
-  }
+  } catch {}
   announceSessionChange();
   window.location.assign(next);
 }

@@ -26,10 +26,6 @@ import { ApiError, errorMessage } from "@/lib/api";
 
 export { clsx as cx };
 
-/* ------------------------------------------------------------------ */
-/* Carga, vacío, error                                                  */
-/* ------------------------------------------------------------------ */
-
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={clsx("esqueleto", className)} />;
 }
@@ -77,16 +73,7 @@ export function EmptyState({
   );
 }
 
-export function ErrorState({
-  error,
-  onRetry,
-  paywall,
-}: {
-  error: unknown;
-  onRetry?: () => void;
-  /** Qué mostrar si el error es 402 (sin suscripción). */
-  paywall?: ReactNode;
-}) {
+export function ErrorState({ error, onRetry, paywall }: { error: unknown; onRetry?: () => void; paywall?: ReactNode }) {
   if (error instanceof ApiError && error.isPaymentRequired && paywall) return <>{paywall}</>;
   return (
     <div role="alert" className="tarjeta flex flex-col items-start gap-3 border-sube/40 bg-sube-50/60 p-5">
@@ -146,10 +133,6 @@ export function Disclaimer({ className }: { className?: string }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Formularios                                                          */
-/* ------------------------------------------------------------------ */
-
 export function Field({
   label,
   error,
@@ -202,10 +185,6 @@ export function SubmitButton({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Tendencias y variaciones                                             */
-/* ------------------------------------------------------------------ */
-
 export function trendOf(pct: number | null | undefined): Trend {
   if (pct === null || pct === undefined) return "STABLE";
   if (pct >= TREND_THRESHOLD_PCT) return "UP";
@@ -215,7 +194,6 @@ export function trendOf(pct: number | null | undefined): Trend {
 
 export const TREND_TEXT: Record<Trend, string> = { UP: "Sube", DOWN: "Baja", STABLE: "Estable" };
 
-/** Píldora de variación: sube = rojo, baja = verde, estable = gris cálido. */
 export function ChangePill({
   pct,
   label,
@@ -254,10 +232,6 @@ export function ChangePill({
     </span>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Estados                                                              */
-/* ------------------------------------------------------------------ */
 
 const SUB_LABEL: Record<SubscriptionStatus, string> = {
   TRIALING: "En prueba",
@@ -330,10 +304,6 @@ export function Badge({ children, className }: { children: ReactNode; className?
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Diálogo modal accesible (usa <dialog> nativo)                        */
-/* ------------------------------------------------------------------ */
-
 export function Modal({
   open,
   onClose,
@@ -375,7 +345,12 @@ export function Modal({
             <h2 id={titleId} className="text-2xl">
               {title}
             </h2>
-            <button type="button" onClick={onClose} className="btn btn-suave btn-sm -mr-2 -mt-1 !px-2.5" aria-label="Cerrar">
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn btn-suave btn-sm -mr-2 -mt-1 !px-2.5"
+              aria-label="Cerrar"
+            >
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
@@ -386,11 +361,6 @@ export function Modal({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Marca                                                                */
-/* ------------------------------------------------------------------ */
-
-/** Grano de arroz estilizado. */
 export function GranoIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="none">
@@ -409,7 +379,6 @@ export function GranoIcon({ className }: { className?: string }) {
   );
 }
 
-/** Logotipo: espiga dorada sobre sello verde + palabra Arrox. */
 export function Logo({ className, inverted }: { className?: string; inverted?: boolean }) {
   return (
     <span className={clsx("inline-flex items-center gap-2", className)}>

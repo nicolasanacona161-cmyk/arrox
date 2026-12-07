@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CATEGORY_LABEL, UNIT_LABEL, formatCop, type ForecastItemDTO } from "@arrox/shared";
-import { ConfidenceMeter, ForecastHero, PanelError, mainItem, movementPhrase } from "@/components/panel-bits";
+import { ConfidenceMeter } from "@/components/panel/confidence-meter";
+import { ForecastHero, mainItem, movementPhrase } from "@/components/panel/forecast-hero";
+import { PanelError } from "@/components/panel/panel-header";
 import { PriceChart } from "@/components/price-chart";
 import { ChangePill, Disclaimer, ForecastBadge, LoadingBlock, Skeleton, cx } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -55,7 +57,12 @@ function ItemCard({ item, createdAt }: { item: ForecastItemDTO; createdAt: strin
   const down = item.trend === "DOWN";
 
   return (
-    <article className={cx("tarjeta overflow-hidden border-l-[6px]", up ? "border-l-sube" : down ? "border-l-baja" : "border-l-espiga")}>
+    <article
+      className={cx(
+        "tarjeta overflow-hidden border-l-[6px]",
+        up ? "border-l-sube" : down ? "border-l-baja" : "border-l-espiga",
+      )}
+    >
       <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

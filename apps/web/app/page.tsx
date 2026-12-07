@@ -8,7 +8,8 @@ const PASOS = [
   {
     n: "1",
     titulo: "Mira el precio de hoy",
-    texto: "Bulto de 50 kg corriente, excelso y premium, marcas como Diana, Roa o Florhuila, y el paddy verde. Con su precio por arroba y por libra.",
+    texto:
+      "Bulto de 50 kg corriente, excelso y premium, marcas como Diana, Roa o Florhuila, y el paddy verde. Con su precio por arroba y por libra.",
     Icon: ChartLine,
   },
   {
@@ -57,7 +58,6 @@ export default function LandingPage() {
     <>
       <SiteHeader />
       <main id="contenido">
-        {/* HERO */}
         <section className="relative overflow-hidden">
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:pb-24 lg:pt-12">
             <div>
@@ -73,7 +73,10 @@ export default function LandingPage() {
                   antes que los demás
                 </span>
               </h1>
-              <p className="animate-subir mt-6 max-w-xl text-lg text-tinta-2 sm:text-xl" style={{ animationDelay: "160ms" }}>
+              <p
+                className="animate-subir mt-6 max-w-xl text-lg text-tinta-2 sm:text-xl"
+                style={{ animationDelay: "160ms" }}
+              >
                 Mira el precio nacional del bulto, la arroba y la libra, y te decimos cuándo y cuánto va a subir. Así
                 compras antes y cuidas tu ganancia.
               </p>
@@ -85,7 +88,10 @@ export default function LandingPage() {
                   Ya tengo cuenta
                 </Link>
               </div>
-              <p className="animate-subir mt-4 flex items-center gap-2 text-tinta-2" style={{ animationDelay: "300ms" }}>
+              <p
+                className="animate-subir mt-4 flex items-center gap-2 text-tinta-2"
+                style={{ animationDelay: "300ms" }}
+              >
                 <ShieldCheck aria-hidden="true" className="size-5 text-arrozal" />
                 Sin tarjeta para empezar. Luego {formatCop(PLAN.priceCop)} al mes.
               </p>
@@ -96,7 +102,6 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Terrazas de arrozal */}
           <svg
             aria-hidden="true"
             viewBox="0 0 1440 120"
@@ -104,12 +109,15 @@ export default function LandingPage() {
             className="pointer-events-none absolute inset-x-0 bottom-0 -z-0 h-24 w-full"
           >
             <path d="M0 70 C 240 40, 480 100, 720 70 S 1200 40, 1440 66 L1440 120 L0 120 Z" fill="#e2ecdc" />
-            <path d="M0 92 C 260 70, 520 118, 780 92 S 1220 70, 1440 90 L1440 120 L0 120 Z" fill="#2b6640" opacity=".25" />
+            <path
+              d="M0 92 C 260 70, 520 118, 780 92 S 1220 70, 1440 90 L1440 120 L0 120 Z"
+              fill="#2b6640"
+              opacity=".25"
+            />
             <path d="M0 108 C 300 96, 600 120, 900 106 S 1300 98, 1440 108 L1440 120 L0 120 Z" fill="#1d4a2c" />
           </svg>
         </section>
 
-        {/* CÓMO FUNCIONA */}
         <section aria-labelledby="como" className="bg-arrozal text-crudo">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
             <p className="sello text-espiga-2">Cómo funciona</p>
@@ -134,7 +142,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* PRECIO */}
         <section aria-labelledby="precio" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <div>
@@ -178,7 +185,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* PREGUNTAS */}
         <section aria-labelledby="faq" className="border-t border-linea bg-papel-2/60">
           <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:py-20">
             <h2 id="faq" className="text-4xl sm:text-5xl">
@@ -189,7 +195,10 @@ export default function LandingPage() {
                 <details key={p.q} className="tarjeta group overflow-hidden">
                   <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-lg font-bold [&::-webkit-details-marker]:hidden">
                     {p.q}
-                    <ChevronDown aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-5 shrink-0 transition-transform group-open:rotate-180"
+                    />
                   </summary>
                   <p className="px-5 pb-5 text-tinta-2">{p.a}</p>
                 </details>
@@ -198,7 +207,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* CTA FINAL */}
         <section className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
           <h2 className="mx-auto max-w-2xl text-4xl sm:text-5xl">La próxima subida no te va a coger desprevenido</h2>
           <Link href="/registro" className="btn btn-espiga mt-8 min-h-14 px-8 text-lg">

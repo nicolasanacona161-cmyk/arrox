@@ -17,7 +17,6 @@ const NAV = [
   { href: "/panel/perfil", label: "Perfil", Icon: User },
 ];
 
-/** Rutas que requieren suscripción con acceso (las demás se ven siempre). */
 const NEEDS_ACCESS = ["/panel/predicciones", "/panel/historial"];
 function needsAccess(path: string) {
   return path === "/panel" || NEEDS_ACCESS.some((p) => path === p || path.startsWith(`${p}/`));
@@ -49,7 +48,6 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   return (
     <SessionProvider value={{ me, refresh: q.reload, setMe: q.setData }}>
       <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr]">
-        {/* Barra lateral (escritorio) */}
         <aside className="sticky top-0 hidden h-dvh flex-col border-r border-linea bg-papel-2/70 px-4 py-6 lg:flex">
           <Link href="/panel" aria-label="Arrox, inicio del panel" className="w-fit rounded-xl px-2">
             <Logo />
@@ -74,7 +72,10 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
             })}
             <BellLink me={me} variant="side" active={path.startsWith("/panel/notificaciones")} />
             {isAdmin && (
-              <Link href="/admin" className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-dashed border-arrozal/40 px-3 font-bold text-arrozal hover:bg-arrozal-50">
+              <Link
+                href="/admin"
+                className="mt-2 flex min-h-12 items-center gap-3 rounded-xl border border-dashed border-arrozal/40 px-3 font-bold text-arrozal hover:bg-arrozal-50"
+              >
                 <ShieldCheck aria-hidden="true" className="size-5" /> Ir al admin
               </Link>
             )}
@@ -89,14 +90,17 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          {/* Barra superior (móvil) */}
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-linea/70 bg-papel/90 px-4 py-2.5 backdrop-blur lg:hidden">
             <Link href="/panel" aria-label="Arrox, inicio del panel" className="rounded-xl">
               <Logo />
             </Link>
             <div className="flex items-center gap-1">
               {isAdmin && (
-                <Link href="/admin" aria-label="Ir al admin" className="grid size-11 place-items-center rounded-full text-arrozal hover:bg-papel-2">
+                <Link
+                  href="/admin"
+                  aria-label="Ir al admin"
+                  className="grid size-11 place-items-center rounded-full text-arrozal hover:bg-papel-2"
+                >
                   <Settings2 aria-hidden="true" className="size-6" />
                 </Link>
               )}
@@ -112,7 +116,6 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
         </div>
       </div>
 
-      {/* Navegación inferior (móvil) */}
       <nav
         aria-label="Panel"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-crudo/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
@@ -181,7 +184,10 @@ function BellLink({ me, variant, active }: { me: MeDTO; variant: "top" | "side";
       <Bell aria-hidden="true" className="size-5" />
       Avisos
       {n > 0 && (
-        <span className="num ml-auto rounded-full bg-sube px-2 text-sm leading-6 text-white" aria-label={`${n} sin leer`}>
+        <span
+          className="num ml-auto rounded-full bg-sube px-2 text-sm leading-6 text-white"
+          aria-label={`${n} sin leer`}
+        >
           {n > 99 ? "99+" : n}
         </span>
       )}
@@ -196,11 +202,18 @@ function StatusBanner({ me }: { me: MeDTO }) {
   if (sub.status === "TRIALING") {
     const urgent = sub.daysLeft <= 2;
     return (
-      <div className={cx("border-b px-4 py-2.5 text-[0.95rem]", urgent ? "border-alerta/30 bg-alerta-50" : "border-espiga/30 bg-espiga-50")}>
+      <div
+        className={cx(
+          "border-b px-4 py-2.5 text-[0.95rem]",
+          urgent ? "border-alerta/30 bg-alerta-50" : "border-espiga/30 bg-espiga-50",
+        )}
+      >
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p>
             <strong>
-              {sub.daysLeft > 0 ? `Te quedan ${pluralDias(sub.daysLeft)} de prueba gratis.` : "Tu prueba gratis termina hoy."}
+              {sub.daysLeft > 0
+                ? `Te quedan ${pluralDias(sub.daysLeft)} de prueba gratis.`
+                : "Tu prueba gratis termina hoy."}
             </strong>{" "}
             {sub.paymentMethod ? "Tu pago automático ya está listo." : "Activa tu plan para no perder el acceso."}
           </p>

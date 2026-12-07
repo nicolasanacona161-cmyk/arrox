@@ -3,7 +3,7 @@
 import { LogOut, MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { updateProfileSchema } from "@arrox/shared";
-import { PageTitle } from "@/components/panel-bits";
+import { PageTitle } from "@/components/panel/panel-header";
 import { Field, Notice, SubmitButton } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { apiFieldErrors, validate } from "@/lib/forms";
@@ -56,17 +56,51 @@ export default function PerfilPage() {
         <form onSubmit={onSubmit} noValidate className="tarjeta space-y-5 p-5 sm:p-6">
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
           <Field id="businessName" label="Nombre de la tienda" error={errors.businessName}>
-            <input id="businessName" name="businessName" defaultValue={u.businessName} autoComplete="organization" className="campo" aria-invalid={!!errors.businessName} aria-describedby={d("businessName")} />
+            <input
+              id="businessName"
+              name="businessName"
+              defaultValue={u.businessName}
+              autoComplete="organization"
+              className="campo"
+              aria-invalid={!!errors.businessName}
+              aria-describedby={d("businessName")}
+            />
           </Field>
           <Field id="name" label="Tu nombre" error={errors.name}>
-            <input id="name" name="name" defaultValue={u.name} autoComplete="name" className="campo" aria-invalid={!!errors.name} aria-describedby={d("name")} />
+            <input
+              id="name"
+              name="name"
+              defaultValue={u.name}
+              autoComplete="name"
+              className="campo"
+              aria-invalid={!!errors.name}
+              aria-describedby={d("name")}
+            />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="phone" label="Celular" error={errors.phone} hint="10 dígitos, empieza por 3">
-              <input id="phone" name="phone" type="tel" inputMode="numeric" defaultValue={u.phone} autoComplete="tel-national" className="campo num" aria-invalid={!!errors.phone} aria-describedby={d("phone", true)} />
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                inputMode="numeric"
+                defaultValue={u.phone}
+                autoComplete="tel-national"
+                className="campo num"
+                aria-invalid={!!errors.phone}
+                aria-describedby={d("phone", true)}
+              />
             </Field>
             <Field id="city" label="Ciudad o municipio" error={errors.city}>
-              <input id="city" name="city" defaultValue={u.city} autoComplete="address-level2" className="campo" aria-invalid={!!errors.city} aria-describedby={d("city")} />
+              <input
+                id="city"
+                name="city"
+                defaultValue={u.city}
+                autoComplete="address-level2"
+                className="campo"
+                aria-invalid={!!errors.city}
+                aria-describedby={d("city")}
+              />
             </Field>
           </div>
 
@@ -81,7 +115,9 @@ export default function PerfilPage() {
               <span className="flex items-center gap-2 font-bold">
                 <MessageCircle aria-hidden="true" className="size-5 text-arrozal" />
                 Quiero recibir alertas por WhatsApp
-                <span className="sello rounded-full bg-espiga-50 px-2 py-1 text-[0.65rem] text-espiga-900">Próximamente</span>
+                <span className="sello rounded-full bg-espiga-50 px-2 py-1 text-[0.65rem] text-espiga-900">
+                  Próximamente
+                </span>
               </span>
               <span className="mt-1 block text-sm text-tinta-2">
                 Cuando activemos este canal te escribiremos al {u.phone} solo con predicciones nuevas. Puedes quitarlo

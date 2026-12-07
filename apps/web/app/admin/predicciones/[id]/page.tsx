@@ -15,10 +15,20 @@ import {
   type ForecastItemDTO,
   type ForecastPointDTO,
 } from "@arrox/shared";
-import { AdminTitle } from "@/components/admin-bits";
-import { ConfidenceMeter } from "@/components/panel-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { ConfidenceMeter } from "@/components/panel/confidence-meter";
 import { PriceChart } from "@/components/price-chart";
-import { ChangePill, ErrorState, ForecastBadge, LoadingBlock, Modal, Notice, Skeleton, Spinner, cx } from "@/components/ui";
+import {
+  ChangePill,
+  ErrorState,
+  ForecastBadge,
+  LoadingBlock,
+  Modal,
+  Notice,
+  Skeleton,
+  Spinner,
+  cx,
+} from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { addDaysIso, fmtDateTime, fmtDayMonth, fmtThousands, parseCop } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -29,19 +39,22 @@ interface ItemDraft {
   adminNote: string;
 }
 
-/** Precio final calculado por el modelo, antes de cualquier ajuste del admin. */
 function modelFinal(item: ForecastItemDTO) {
   return item.modelPrice;
 }
 
-/** Ajusta la serie del modelo en rampa para que termine en el precio editado (solo para visualizar). */
 function rampTo(series: ForecastPointDTO[], target: number): ForecastPointDTO[] {
   const last = series[series.length - 1]?.price;
   if (!last || last === target) return series;
   const ratio = target / last;
   return series.map((p, i) => {
     const f = 1 + (ratio - 1) * ((i + 1) / series.length);
-    return { date: p.date, price: Math.round(p.price * f), lower: Math.round(p.lower * f), upper: Math.round(p.upper * f) };
+    return {
+      date: p.date,
+      price: Math.round(p.price * f),
+      lower: Math.round(p.lower * f),
+      upper: Math.round(p.upper * f),
+    };
   });
 }
 
@@ -71,7 +84,8 @@ function Stepper({ status }: { status: ForecastDTO["status"] }) {
     { key: "APPROVED", label: "Aprobada", hint: "Lista para salir" },
     { key: "PUBLISHED", label: "Publicada", hint: "La ven los tenderos" },
   ] as const;
-  const idx = status === "DRAFT" ? 0 : status === "APPROVED" ? 1 : status === "PUBLISHED" || status === "ARCHIVED" ? 2 : -1;
+  const idx =
+    status === "DRAFT" ? 0 : status === "APPROVED" ? 1 : status === "PUBLISHED" || status === "ARCHIVED" ? 2 : -1;
   return (
     <ol aria-label="Flujo de la predicción" className="grid grid-cols-3 gap-2">
       {steps.map((s, i) => {
@@ -83,7 +97,11 @@ function Stepper({ status }: { status: ForecastDTO["status"] }) {
             aria-current={current ? "step" : undefined}
             className={cx(
               "relative flex items-center gap-3 rounded-2xl border-2 p-3",
-              current && status !== "PUBLISHED" ? "border-arrozal bg-arrozal-50" : done ? "border-baja/40 bg-baja-50" : "border-linea bg-crudo",
+              current && status !== "PUBLISHED"
+                ? "border-arrozal bg-arrozal-50"
+                : done
+                  ? "border-baja/40 bg-baja-50"
+                  : "border-linea bg-crudo",
               status === "REJECTED" && "opacity-50",
             )}
           >
@@ -115,7 +133,11 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
       Object.fromEntries(
         forecast.items.map((i) => [
           i.id,
-          { predictedPrice: fmtThousands(i.predictedPrice), expectedDate: i.expectedDate ?? "", adminNote: i.adminNote ?? "" },
+          {
+            predictedPrice: fmtThousands(i.predictedPrice),
+            expectedDate: i.expectedDate ?? "",
+            adminNote: i.adminNote ?? "",
+          },
         ]),
       ) as Record<string, ItemDraft>,
     [forecast.items],
@@ -153,7 +175,8 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
     return out;
   }, [drafts, headline, summary, forecast]);
   const dirty = Object.keys(patch).length > 0;
-  const headlineError = headline.trim().length < 5 ? "Mínimo 5 caracteres" : headline.trim().length > 160 ? "Máximo 160 caracteres" : null;
+  const headlineError =
+    headline.trim().length < 5 ? "Mínimo 5 caracteres" : headline.trim().length > 160 ? "Máximo 160 caracteres" : null;
 
   async function act(kind: NonNullable<typeof busy>, fn: () => Promise<ForecastDTO>, ok: string) {
     setBusy(kind);
@@ -193,13 +216,25 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
           {forecast.rejectedReason ?? "Sin motivo registrado."}
         </Notice>
       )}
-      {forecast.status === "ARCHIVED" && <Notice tone="info">Esta predicción fue reemplazada por otra publicada más reciente.</Notice>}
+      {forecast.status === "ARCHIVED" && (
+        <Notice tone="info">Esta predicción fue reemplazada por otra publicada más reciente.</Notice>
+      )}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Meta label="Creada" value={`${fmtDateTime(forecast.createdAt)}${forecast.createdBy ? ` · ${forecast.createdBy.name}` : ""}`} />
+        <Meta
+          label="Creada"
+          value={`${fmtDateTime(forecast.createdAt)}${forecast.createdBy ? ` · ${forecast.createdBy.name}` : ""}`}
+        />
         <Meta label="Horizonte" value={`${forecast.horizonWeeks} semanas`} />
-        <Meta label="Aprobada" value={forecast.approvedAt ? `${fmtDateTime(forecast.approvedAt)}${forecast.approvedBy ? ` · ${forecast.approvedBy.name}` : ""}` : "—"} />
+        <Meta
+          label="Aprobada"
+          value={
+            forecast.approvedAt
+              ? `${fmtDateTime(forecast.approvedAt)}${forecast.approvedBy ? ` · ${forecast.approvedBy.name}` : ""}`
+              : "—"
+          }
+        />
         <Meta label="Publicada" value={fmtDateTime(forecast.publishedAt)} />
       </dl>
 
@@ -221,15 +256,28 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
             aria-invalid={!!headlineError}
             aria-describedby="headline-help"
           />
-          <p id="headline-help" className={cx("mt-1 text-sm", headlineError && editable ? "font-bold text-sube" : "text-tinta-2")}>
-            {headlineError && editable ? headlineError : `${headline.trim().length}/160 · Frase corta y clara, sin jerga.`}
+          <p
+            id="headline-help"
+            className={cx("mt-1 text-sm", headlineError && editable ? "font-bold text-sube" : "text-tinta-2")}
+          >
+            {headlineError && editable
+              ? headlineError
+              : `${headline.trim().length}/160 · Frase corta y clara, sin jerga.`}
           </p>
         </div>
         <div>
           <label htmlFor="summary" className="etiqueta">
             Resumen
           </label>
-          <textarea id="summary" rows={5} className="campo" value={summary} disabled={!editable} maxLength={4000} onChange={(e) => setSummary(e.target.value)} />
+          <textarea
+            id="summary"
+            rows={5}
+            className="campo"
+            value={summary}
+            disabled={!editable}
+            maxLength={4000}
+            onChange={(e) => setSummary(e.target.value)}
+          />
         </div>
       </section>
 
@@ -247,42 +295,70 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
         ))}
       </div>
 
-      {/* Barra de acciones fija */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linea bg-crudo/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-2">
-          {dirty && editable && <span className="mr-auto text-sm font-bold text-alerta">Tienes cambios sin guardar</span>}
+          {dirty && editable && (
+            <span className="mr-auto text-sm font-bold text-alerta">Tienes cambios sin guardar</span>
+          )}
           {(forecast.status === "DRAFT" || forecast.status === "APPROVED") && (
-            <button type="button" className="btn btn-borde !border-sube !text-sube" disabled={busy !== null} onClick={() => setRejectOpen(true)}>
+            <button
+              type="button"
+              className="btn btn-borde !border-sube !text-sube"
+              disabled={busy !== null}
+              onClick={() => setRejectOpen(true)}
+            >
               <Ban aria-hidden="true" className="size-5" /> Rechazar
             </button>
           )}
           {editable && (
             <>
-              <button type="button" className="btn btn-suave" disabled={!dirty || !!headlineError || busy !== null} onClick={save}>
+              <button
+                type="button"
+                className="btn btn-suave"
+                disabled={!dirty || !!headlineError || busy !== null}
+                onClick={save}
+              >
                 {busy === "save" ? <Spinner /> : <Save aria-hidden="true" className="size-5" />} Guardar
               </button>
-              <button type="button" className="btn btn-primario" disabled={!!headlineError || busy !== null} onClick={approve}>
+              <button
+                type="button"
+                className="btn btn-primario"
+                disabled={!!headlineError || busy !== null}
+                onClick={approve}
+              >
                 {busy === "approve" ? <Spinner /> : <CircleCheck aria-hidden="true" className="size-5" />}
                 {dirty ? "Guardar y aprobar" : "Aprobar"}
               </button>
             </>
           )}
           {forecast.status === "APPROVED" && (
-            <button type="button" className="btn btn-espiga" disabled={busy !== null} onClick={() => setConfirmPublish(true)}>
+            <button
+              type="button"
+              className="btn btn-espiga"
+              disabled={busy !== null}
+              onClick={() => setConfirmPublish(true)}
+            >
               <Megaphone aria-hidden="true" className="size-5" /> Publicar
             </button>
           )}
         </div>
       </div>
 
-      <Modal open={confirmPublish} onClose={() => busy === null && setConfirmPublish(false)} title="¿Publicar esta predicción?">
+      <Modal
+        open={confirmPublish}
+        onClose={() => busy === null && setConfirmPublish(false)}
+        title="¿Publicar esta predicción?"
+      >
         <p className="text-tinta-2">
           {stats.loading ? (
             <Skeleton className="h-5 w-64" />
           ) : audience !== null ? (
             <>
-              Le llegará a <strong className="num text-tinta">{audience} {audience === 1 ? "tendero" : "tenderos"}</strong> con
-              acceso (aviso en la campanita).
+              Le llegará a{" "}
+              <strong className="num text-tinta">
+                {audience} {audience === 1 ? "tendero" : "tenderos"}
+              </strong>{" "}
+              con acceso (aviso en la campanita).
             </>
           ) : (
             "Les llegará a todos los tenderos con acceso."
@@ -291,7 +367,12 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
         </p>
         <p className="mt-3 rounded-xl bg-papel-2 p-3 font-display text-lg">«{forecast.headline}»</p>
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button type="button" className="btn btn-suave" disabled={busy !== null} onClick={() => setConfirmPublish(false)}>
+          <button
+            type="button"
+            className="btn btn-suave"
+            disabled={busy !== null}
+            onClick={() => setConfirmPublish(false)}
+          >
             Todavía no
           </button>
           <button
@@ -299,7 +380,11 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
             className="btn btn-espiga"
             disabled={busy !== null}
             onClick={async () => {
-              const ok = await act("publish", () => api.admin.publishForecast(forecast.id), "¡Publicada! Los tenderos ya la pueden ver.");
+              const ok = await act(
+                "publish",
+                () => api.admin.publishForecast(forecast.id),
+                "¡Publicada! Los tenderos ya la pueden ver.",
+              );
               if (ok) setConfirmPublish(false);
             }}
           >
@@ -312,7 +397,14 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
         <label htmlFor="reason" className="etiqueta">
           Motivo (queda en la auditoría)
         </label>
-        <textarea id="reason" rows={4} className="campo" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        <textarea
+          id="reason"
+          rows={4}
+          className="campo"
+          value={reason}
+          maxLength={500}
+          onChange={(e) => setReason(e.target.value)}
+        />
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-suave" disabled={busy !== null} onClick={() => setRejectOpen(false)}>
             Cancelar
@@ -322,7 +414,11 @@ function Review({ forecast, onChange }: { forecast: ForecastDTO; onChange: (f: F
             className="btn btn-peligro"
             disabled={reason.trim().length < 3 || busy !== null}
             onClick={async () => {
-              const ok = await act("reject", () => api.admin.rejectForecast(forecast.id, reason.trim()), "Predicción rechazada.");
+              const ok = await act(
+                "reject",
+                () => api.admin.rejectForecast(forecast.id, reason.trim()),
+                "Predicción rechazada.",
+              );
               if (ok) setRejectOpen(false);
             }}
           >
@@ -396,7 +492,9 @@ function ItemReview({
           </div>
           {item.explanation.length > 0 && (
             <details className="mt-3 rounded-xl bg-papel-2/70 p-3 text-sm">
-              <summary className="cursor-pointer font-bold">Explicación y diagnóstico del modelo ({item.explanation.length})</summary>
+              <summary className="cursor-pointer font-bold">
+                Explicación y diagnóstico del modelo ({item.explanation.length})
+              </summary>
               <ul className="mt-2 space-y-1">
                 {item.explanation.map((e, i) => (
                   <li key={i} className="flex gap-2">
@@ -441,7 +539,9 @@ function ItemReview({
                 <th scope="row" className="!static !bg-transparent font-normal normal-case tracking-normal">
                   Cambio
                 </th>
-                <td className="text-right">{formatPct(item.currentPrice ? pctChange(item.currentPrice, model) : item.changePct)}</td>
+                <td className="text-right">
+                  {formatPct(item.currentPrice ? pctChange(item.currentPrice, model) : item.changePct)}
+                </td>
                 <td className={cx("text-right font-bold", changed && "bg-espiga-50")}>{formatPct(editedPct)}</td>
               </tr>
               <tr>
@@ -464,7 +564,10 @@ function ItemReview({
           </table>
           <ConfidenceMeter value={item.confidence} />
 
-          <fieldset disabled={!editable} className="space-y-3 rounded-2xl border border-dashed border-linea p-4 disabled:opacity-70">
+          <fieldset
+            disabled={!editable}
+            className="space-y-3 rounded-2xl border border-dashed border-linea p-4 disabled:opacity-70"
+          >
             <legend className="px-1 text-sm font-bold">{editable ? "Editar" : "Valores publicados"}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

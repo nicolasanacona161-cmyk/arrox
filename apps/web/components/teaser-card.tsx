@@ -14,10 +14,6 @@ const TREND_COPY: Record<Trend, { title: string; tone: string; Icon: typeof Arro
   STABLE: { title: "Se mantiene estable", tone: "bg-papel-3 text-tinta", Icon: ArrowRight },
 };
 
-/**
- * Muestra del panel en el landing: datos REALES de GET /public/teaser
- * (solo el producto de referencia y la dirección de la predicción) + una ilustración borrosa.
- */
 export function TeaserCard({ cta = true }: { cta?: boolean }) {
   const q = useApi("teaser", api.teaser);
   const t = q.data;
@@ -26,7 +22,6 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
 
   return (
     <div className="relative mx-auto w-full max-w-[380px]">
-      {/* Marco de celular */}
       <div className="rounded-[2.4rem] border-[6px] border-arrozal-900 bg-arrozal-900 p-1 shadow-[var(--shadow-hondo)]">
         <div className="overflow-hidden rounded-[1.9rem] bg-papel">
           <div className="flex items-center justify-between bg-arrozal px-4 py-3 text-crudo">
@@ -35,7 +30,6 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
           </div>
 
           <div className="space-y-3 p-3.5">
-            {/* Precio de referencia: dato real */}
             <section aria-label="Precio de referencia actual" className="tarjeta p-4">
               {q.loading ? (
                 <div className="space-y-2">
@@ -66,7 +60,6 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
               )}
             </section>
 
-            {/* Dirección de la predicción: dato real, sin cifras */}
             {!q.loading && !q.error && (
               <section aria-label="Dirección de la última predicción" className="tarjeta overflow-hidden">
                 {trend ? (
@@ -89,7 +82,6 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
               </section>
             )}
 
-            {/* Ilustración borrosa: NO son datos reales */}
             <div className="relative" aria-hidden="true">
               <div className="tarjeta select-none p-4 blur-[5px]">
                 <div className="flex items-end justify-between">
@@ -99,7 +91,13 @@ export function TeaserCard({ cta = true }: { cta?: boolean }) {
                 <svg viewBox="0 0 300 110" className="mt-3 w-full">
                   <path d="M0 80 L40 74 L80 78 L120 66 L160 62 L180 60 L300 22 L300 52 L180 60 Z" fill="#f7eac6" />
                   <path d="M0 80 L40 74 L80 78 L120 66 L160 62 L180 60" stroke="#1d4a2c" strokeWidth="3" fill="none" />
-                  <path d="M180 60 L240 44 L300 36" stroke="#b3261e" strokeWidth="3" strokeDasharray="6 5" fill="none" />
+                  <path
+                    d="M180 60 L240 44 L300 36"
+                    stroke="#b3261e"
+                    strokeWidth="3"
+                    strokeDasharray="6 5"
+                    fill="none"
+                  />
                 </svg>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
                   <span className="rounded-lg bg-papel-2 p-2">$ 98.000</span>

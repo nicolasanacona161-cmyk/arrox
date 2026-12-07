@@ -5,9 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FORECAST_STATUSES, type ForecastStatus } from "@arrox/shared";
-import { AdminTitle } from "@/components/admin-bits";
-import { mainItem, movementPhrase } from "@/components/panel-bits";
-import { ChangePill, EmptyState, ErrorState, FC_LABEL, ForecastBadge, LoadingBlock, Modal, Notice, Spinner, cx } from "@/components/ui";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { mainItem, movementPhrase } from "@/components/panel/forecast-hero";
+import {
+  ChangePill,
+  EmptyState,
+  ErrorState,
+  FC_LABEL,
+  ForecastBadge,
+  LoadingBlock,
+  Modal,
+  Notice,
+  Spinner,
+  cx,
+} from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -60,7 +71,9 @@ export default function AdminPredicciones() {
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={q.reload} />
       ) : !q.data?.length ? (
-        <EmptyState title="No hay predicciones con este estado">Genera una nueva a partir de los precios cargados.</EmptyState>
+        <EmptyState title="No hay predicciones con este estado">
+          Genera una nueva a partir de los precios cargados.
+        </EmptyState>
       ) : (
         <div className="tarjeta overflow-x-auto">
           <table className="tabla">
@@ -108,7 +121,11 @@ export default function AdminPredicciones() {
                       {f.createdBy && <span className="block text-tinta-2">{f.createdBy.name}</span>}
                     </td>
                     <td>
-                      <Link href={`/admin/predicciones/${f.id}`} className="btn btn-suave btn-sm" aria-label={`Revisar: ${f.headline}`}>
+                      <Link
+                        href={`/admin/predicciones/${f.id}`}
+                        className="btn btn-suave btn-sm"
+                        aria-label={`Revisar: ${f.headline}`}
+                      >
                         Revisar <ChevronRight aria-hidden="true" className="size-4" />
                       </Link>
                     </td>
@@ -122,8 +139,8 @@ export default function AdminPredicciones() {
 
       <Modal open={open} onClose={() => !loading && setOpen(false)} title="Generar predicción">
         <p className="text-tinta-2">
-          El modelo usa el historial de precios (y el paddy como indicador adelantado) para crear un <strong>borrador</strong>.
-          Nada se publica hasta que lo revises, lo apruebes y lo publiques.
+          El modelo usa el historial de precios (y el paddy como indicador adelantado) para crear un{" "}
+          <strong>borrador</strong>. Nada se publica hasta que lo revises, lo apruebes y lo publiques.
         </p>
         <label htmlFor="horizon" className="etiqueta mt-5">
           Horizonte: <span className="num">{horizon}</span> semanas

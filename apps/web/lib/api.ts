@@ -1,9 +1,3 @@
-/**
- * Cliente tipado de la API de Arrox.
- * - Siempre rutas relativas a /api/v1 (Next las reenvía a la API: cookies de primera parte).
- * - credentials: "include" para enviar la cookie arrox_session.
- * - En métodos que no son GET/HEAD agrega `X-Requested-With: arrox` (protección CSRF).
- */
 import type {
   AdminStatsDTO,
   AdminUpdateSubscriptionInput,
@@ -61,7 +55,6 @@ export class ApiError extends Error {
     return this.status === 403;
   }
 
-  /** Errores de validación de zod: { path: [campo], message }[] => { campo: mensaje }. */
   fieldErrors(): Record<string, string> {
     const out: Record<string, string> = {};
     if (!Array.isArray(this.details)) return out;
@@ -119,6 +112,7 @@ function codeForStatus(status: number): string {
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
+  // Cabecera exigida por la API en métodos que no son GET (protección CSRF).
   if (method !== "GET") headers["X-Requested-With"] = "arrox";
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -151,13 +145,13 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
   if (!res.ok) {
     const body = json as Partial<ApiErrorBody> | undefined;
-    // Si el reenvío no alcanza la API (5xx sin cuerpo JSON) lo tratamos como falta de conexión.
+    // Un 5xx sin cuerpo JSON es el proxy sin alcanzar la API: se trata como falta de conexión.
     if (!body?.error && res.status >= 500) {
       throw new ApiError(res.status, "NETWORK", FRIENDLY.NETWORK!);
     }
     const code = body?.error?.code ?? codeForStatus(res.status);
     const message = body?.error?.message || FRIENDLY[code] || "Ocurrió un error inesperado.";
-    // Un 403 por rol suele significar que la sesión cambió en otra pestaña: que el layout revise quién es.
+    // Un 403 suele indicar que la sesión cambió en otra pestaña.
     if (code === "FORBIDDEN" && typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_CHECK_EVENT));
     throw new ApiError(res.status, code, message, body?.error?.details);
   }
@@ -165,10 +159,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   return json as T;
 }
 
-/** Evento de ventana que pide volver a consultar GET /auth/me. */
 export const SESSION_CHECK_EVENT = "arrox:session-check";
 
-/** Mensaje en español listo para mostrar. */
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "VALIDATION_ERROR") return "Revisa los datos marcados.";
@@ -178,14 +170,13 @@ export function errorMessage(err: unknown): string {
   return "Ocurrió un error inesperado.";
 }
 
-/** Redirección a /ingresar conservando a dónde iba el usuario. */
 export function redirectToLogin() {
   if (typeof window === "undefined") return;
   const next = window.location.pathname + window.location.search;
   window.location.assign(`/ingresar?next=${encodeURIComponent(next)}`);
 }
 
-/** Solo acepta rutas internas (evita redirecciones abiertas). */
+// Solo acepta rutas internas (evita redirecciones abiertas).
 export function safeNext(next: string | null | undefined, fallback: string): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
   return next;
@@ -210,7 +201,6 @@ export interface PlanDTO {
 }
 
 export const api = {
-  // Auth
   register: (input: RegisterInput) => post<MeDTO>("/auth/register", input),
   login: (input: LoginInput) => post<MeDTO>("/auth/login", input),
   logout: () => post<void>("/auth/logout"),
@@ -219,11 +209,9 @@ export const api = {
   resetPassword: (token: string, password: string) => post<void>("/auth/reset-password", { token, password }),
   updateProfile: (input: UpdateProfileInput) => patch<UserDTO>("/me", input),
 
-  // Público
   teaser: () => request<TeaserDTO>("/public/teaser"),
   plan: () => request<PlanDTO>("/public/plan"),
 
-  // Mercado
   products: () => request<ProductDTO[]>("/market/products"),
   summary: () => request<MarketSummaryDTO>("/market/summary"),
   history: (productId: string, from?: string, to?: string) =>
@@ -231,12 +219,10 @@ export const api = {
   forecasts: () => request<ForecastDTO[]>("/forecasts"),
   forecast: (id: string) => request<ForecastDTO>(`/forecasts/${enc(id)}`),
 
-  // Notificaciones
   notifications: () => request<NotificationDTO[]>("/notifications"),
   readNotification: (id: string) => post<void>(`/notifications/${enc(id)}/read`),
   readAllNotifications: () => post<void>("/notifications/read-all"),
 
-  // Facturación
   subscription: () => request<SubscriptionDTO>("/billing/subscription"),
   wompiConfig: () => request<WompiConfigDTO>("/billing/wompi/config"),
   createPaymentSource: (input: CreatePaymentSourceInput) => post<SubscriptionDTO>("/billing/payment-source", input),
@@ -247,7 +233,6 @@ export const api = {
   cancel: () => post<SubscriptionDTO>("/billing/cancel"),
   resume: () => post<SubscriptionDTO>("/billing/resume"),
 
-  // Admin
   admin: {
     stats: () => request<AdminStatsDTO>("/admin/stats"),
     products: () => request<ProductDTO[]>("/admin/products"),
@@ -276,17 +261,12 @@ export const api = {
   },
 };
 
-/**
- * Wompi, al volver del Web Checkout, solo agrega `?id=<transacción>` a la redirect-url.
- * Guardamos la referencia antes de salir para poder consultarla en /panel/suscripcion/resultado.
- */
+// Wompi solo devuelve `?id=<transacción>`: la referencia se guarda antes de salir para consultarla al volver.
 const CHECKOUT_REF_KEY = "arrox:checkout-ref";
 export function rememberCheckoutRef(reference: string) {
   try {
     sessionStorage.setItem(CHECKOUT_REF_KEY, reference);
-  } catch {
-    /* almacenamiento no disponible */
-  }
+  } catch {}
 }
 export function lastCheckoutRef(): string | null {
   try {
@@ -296,19 +276,16 @@ export function lastCheckoutRef(): string | null {
   }
 }
 
-/** Solo redirigimos a Wompi o a nuestro propio sitio (modo mock). */
+// Solo redirigimos a Wompi o a nuestro propio sitio (modo mock).
 function safeCheckoutUrl(url: string) {
   try {
     const u = new URL(url, window.location.origin);
     if (u.origin === window.location.origin) return u.toString();
     if (u.protocol === "https:" && (u.hostname === "wompi.co" || u.hostname.endsWith(".wompi.co"))) return u.toString();
-  } catch {
-    /* url inválida */
-  }
+  } catch {}
   return null;
 }
 
-/** Crea el link de Web Checkout (pagar un mes con PSE/Nequi) y redirige a Wompi. */
 export async function startCheckout() {
   const { checkoutUrl, reference } = await api.checkout();
   const url = safeCheckoutUrl(checkoutUrl);

@@ -3,10 +3,7 @@ import type { NextConfig } from "next";
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
 const isDev = process.env.NODE_ENV !== "production";
 
-/**
- * CSP: la tokenización de tarjetas va directo del navegador a Wompi (*.wompi.co),
- * por eso connect-src la permite. Todo lo demás es de primera parte.
- */
+// connect-src permite *.wompi.co porque la tarjeta se tokeniza directo desde el navegador.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,

@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-/**
- * Filtro optimista: si no hay cookie de sesión, manda a /ingresar.
- * La verificación real (rol, suscripción) la hace la API con GET /auth/me.
- */
+// Filtro optimista por cookie; la verificación real (rol, suscripción) la hace la API.
 export function proxy(request: NextRequest) {
   if (!request.cookies.has("arrox_session")) {
     const url = request.nextUrl.clone();

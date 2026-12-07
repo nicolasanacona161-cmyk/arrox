@@ -24,7 +24,6 @@ interface Row {
   price?: number;
   forecast?: number;
   band?: [number, number];
-  /** Solo para la gráfica del admin: valor original del modelo. */
   model?: number;
 }
 
@@ -87,7 +86,6 @@ export function PriceChart({
   forecast?: ForecastPointDTO[];
   trend?: Trend;
   height?: number;
-  /** Serie original del modelo (admin) para comparar con la editada. */
   modelSeries?: ForecastPointDTO[];
   label: string;
 }) {
@@ -109,7 +107,9 @@ export function PriceChart({
 
   if (!rows.length) return null;
   const fcColor = COLOR[trend];
-  const values = rows.flatMap((r) => [r.price, r.forecast, r.band?.[0], r.band?.[1], r.model]).filter((v): v is number => typeof v === "number");
+  const values = rows
+    .flatMap((r) => [r.price, r.forecast, r.band?.[0], r.band?.[1], r.model])
+    .filter((v): v is number => typeof v === "number");
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = Math.max((max - min) * 0.12, max * 0.01);
@@ -149,7 +149,12 @@ export function PriceChart({
               />
             )}
             {last && fc.length > 0 && (
-              <ReferenceLine x={last.date} stroke={COLOR.axis} strokeDasharray="2 4" label={{ value: "Hoy", position: "insideTopLeft", fill: COLOR.axis, fontSize: 12 }} />
+              <ReferenceLine
+                x={last.date}
+                stroke={COLOR.axis}
+                strokeDasharray="2 4"
+                label={{ value: "Hoy", position: "insideTopLeft", fill: COLOR.axis, fontSize: 12 }}
+              />
             )}
             <Line
               type="monotone"
@@ -199,7 +204,11 @@ export function PriceChart({
         {fc.length > 0 && (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-0 w-5 border-t-[3px] border-dashed" style={{ borderColor: fcColor }} />
+              <span
+                aria-hidden="true"
+                className="h-0 w-5 border-t-[3px] border-dashed"
+                style={{ borderColor: fcColor }}
+              />
               Pronóstico
             </span>
             <span className="inline-flex items-center gap-1.5">

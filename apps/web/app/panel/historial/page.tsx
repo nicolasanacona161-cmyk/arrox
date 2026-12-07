@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { UNIT_LABEL, convertUnitPrice, formatCop, pctChange } from "@arrox/shared";
-import { PageTitle, PanelError, ProductPicker } from "@/components/panel-bits";
+import { PageTitle, PanelError } from "@/components/panel/panel-header";
+import { ProductPicker } from "@/components/panel/product-picker";
 import { PriceChart } from "@/components/price-chart";
 import { ChangePill, EmptyState, LoadingBlock, Skeleton, cx } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -49,13 +50,28 @@ export default function HistorialPage() {
               <label htmlFor={fromId} className="etiqueta">
                 Desde
               </label>
-              <input id={fromId} type="date" className="campo" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+              <input
+                id={fromId}
+                type="date"
+                className="campo"
+                value={from}
+                max={to}
+                onChange={(e) => e.target.value && setFrom(e.target.value)}
+              />
             </div>
             <div>
               <label htmlFor={toId} className="etiqueta">
                 Hasta
               </label>
-              <input id={toId} type="date" className="campo" value={to} min={from} max={todayIso()} onChange={(e) => e.target.value && setTo(e.target.value)} />
+              <input
+                id={toId}
+                type="date"
+                className="campo"
+                value={to}
+                min={from}
+                max={todayIso()}
+                onChange={(e) => e.target.value && setTo(e.target.value)}
+              />
             </div>
             <div className="flex flex-wrap gap-2 md:col-span-3" role="group" aria-label="Rangos rápidos">
               {RANGOS.map((r) => {
@@ -126,7 +142,11 @@ export default function HistorialPage() {
                               </td>
                             )}
                             <td className="text-right">
-                              {prev ? <ChangePill pct={pctChange(prev.priceCop, r.priceCop)} size="sm" /> : <span className="text-tinta-3">—</span>}
+                              {prev ? (
+                                <ChangePill pct={pctChange(prev.priceCop, r.priceCop)} size="sm" />
+                              ) : (
+                                <span className="text-tinta-3">—</span>
+                              )}
                             </td>
                           </tr>
                         );

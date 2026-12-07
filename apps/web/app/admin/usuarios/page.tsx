@@ -2,8 +2,18 @@
 
 import { useCallback, useState } from "react";
 import type { AdminUpdateSubscriptionInput, AdminUserDTO } from "@arrox/shared";
-import { AdminTitle, Pagination, SearchBox } from "@/components/admin-bits";
-import { Badge, EmptyState, ErrorState, LoadingBlock, Modal, Notice, Spinner, SubscriptionBadge } from "@/components/ui";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { Pagination, SearchBox } from "@/components/admin/list-controls";
+import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  LoadingBlock,
+  Modal,
+  Notice,
+  Spinner,
+  SubscriptionBadge,
+} from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate, fmtDateTime, pluralDias } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -17,14 +27,21 @@ const ACTIONS: Record<Action, { label: string; help: string; needsDays: boolean;
     help: "Úsalo cuando el tendero pagó por Nequi o transferencia. Activa el plan por los días indicados.",
     needsDays: true,
   },
-  CANCEL: { label: "Cancelar", help: "No se renovará. Conserva el acceso hasta el fin del periodo.", needsDays: false, danger: true },
+  CANCEL: {
+    label: "Cancelar",
+    help: "No se renovará. Conserva el acceso hasta el fin del periodo.",
+    needsDays: false,
+    danger: true,
+  },
   EXPIRE: { label: "Vencer ya", help: "Quita el acceso de inmediato.", needsDays: false, danger: true },
 };
 
 export default function AdminUsuarios() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const q = useApi(`admin-users:${page}:${search}`, () => api.admin.users({ page, pageSize: 20, q: search || undefined }));
+  const q = useApi(`admin-users:${page}:${search}`, () =>
+    api.admin.users({ page, pageSize: 20, q: search || undefined }),
+  );
   const [target, setTarget] = useState<{ user: AdminUserDTO; action: Action } | null>(null);
   const [days, setDays] = useState(30);
   const [note, setNote] = useState("");
@@ -78,7 +95,9 @@ export default function AdminUsuarios() {
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={q.reload} />
       ) : !q.data?.items.length ? (
-        <EmptyState title="Sin usuarios">{search ? "Nadie coincide con esa búsqueda." : "Aún no hay registros."}</EmptyState>
+        <EmptyState title="Sin usuarios">
+          {search ? "Nadie coincide con esa búsqueda." : "Aún no hay registros."}
+        </EmptyState>
       ) : (
         <>
           <div className="tarjeta overflow-x-auto">
@@ -146,7 +165,11 @@ export default function AdminUsuarios() {
         </>
       )}
 
-      <Modal open={!!target} onClose={() => !busy && setTarget(null)} title={target ? ACTIONS[target.action].label : ""}>
+      <Modal
+        open={!!target}
+        onClose={() => !busy && setTarget(null)}
+        title={target ? ACTIONS[target.action].label : ""}
+      >
         {target && (
           <div className="space-y-4">
             <p className="text-tinta-2">
@@ -186,7 +209,12 @@ export default function AdminUsuarios() {
               <button type="button" className="btn btn-suave" disabled={busy} onClick={() => setTarget(null)}>
                 Cancelar
               </button>
-              <button type="button" className={ACTIONS[target.action].danger ? "btn btn-peligro" : "btn btn-primario"} disabled={busy} onClick={submit}>
+              <button
+                type="button"
+                className={ACTIONS[target.action].danger ? "btn btn-peligro" : "btn btn-primario"}
+                disabled={busy}
+                onClick={submit}
+              >
                 {busy && <Spinner />} Confirmar
               </button>
             </div>

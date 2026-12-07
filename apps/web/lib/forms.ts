@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import { ApiError } from "./api";
 
-/** Valida con un esquema zod compartido y devuelve { campo: mensaje }. */
 export function validate<S extends z.ZodType>(
   schema: S,
   values: unknown,
@@ -16,7 +15,6 @@ export function validate<S extends z.ZodType>(
   return { ok: false, errors };
 }
 
-/** Traduce los mensajes genéricos de zod que no vienen en español desde @arrox/shared. */
 function traducir(msg: string): string {
   if (/Too small|at least/i.test(msg)) {
     const n = msg.match(/(\d+)/)?.[1];
@@ -32,7 +30,6 @@ function traducir(msg: string): string {
   return msg;
 }
 
-/** Errores de campo devueltos por la API (VALIDATION_ERROR). */
 export function apiFieldErrors(err: unknown): Record<string, string> {
   if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
     const raw = err.fieldErrors();

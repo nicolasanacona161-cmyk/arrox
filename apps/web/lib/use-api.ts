@@ -11,10 +11,6 @@ export interface Query<T> {
   setData: (updater: T | ((prev: T | undefined) => T)) => void;
 }
 
-/**
- * Carga datos de la API en el cliente. Si `key` cambia, recarga; con `key = null` no carga.
- * 401 => redirige a /ingresar. 402 => queda en `error` para que la vista muestre el muro de pago.
- */
 export function useApi<T>(key: string | null, fetcher: () => Promise<T>): Query<T> {
   const [data, setDataState] = useState<T | undefined>(undefined);
   const [error, setError] = useState<unknown>(null);
@@ -49,7 +45,6 @@ export function useApi<T>(key: string | null, fetcher: () => Promise<T>): Query<
       setLoading(false);
       return;
     }
-    // El fetcher puede depender de valores que cambian junto con `key`.
     fetcherRef.current = fetcher;
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -36,9 +36,7 @@ export function LoginForm() {
       router.refresh();
     } catch (err) {
       setFormError(
-        err instanceof ApiError && err.status === 401
-          ? "El correo o la contraseña no coinciden."
-          : errorMessage(err),
+        err instanceof ApiError && err.status === 401 ? "El correo o la contraseña no coinciden." : errorMessage(err),
       );
       setLoading(false);
     }

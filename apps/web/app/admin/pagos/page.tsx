@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { PAYMENT_STATUSES, formatCop, type PaymentStatus } from "@arrox/shared";
-import { AdminTitle, Pagination, SearchBox } from "@/components/admin-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { Pagination, SearchBox } from "@/components/admin/list-controls";
 import { EmptyState, ErrorState, LoadingBlock, PAY_LABEL, PaymentBadge, cx } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
@@ -79,7 +80,9 @@ export default function AdminPagos() {
                     </td>
                     <td className="num text-sm">
                       {p.reference}
-                      {p.wompiTransactionId && <span className="block text-xs text-tinta-3">Wompi {p.wompiTransactionId}</span>}
+                      {p.wompiTransactionId && (
+                        <span className="block text-xs text-tinta-3">Wompi {p.wompiTransactionId}</span>
+                      )}
                     </td>
                     <td className="text-sm">{p.method ?? "—"}</td>
                     <td className="num text-right font-bold">{formatCop(p.amountCop)}</td>

@@ -31,11 +31,11 @@ interface WompiTokenResponse {
   error?: { type?: string; reason?: string; messages?: Record<string, string[]> };
 }
 
-/**
- * Tokeniza la tarjeta DIRECTO contra Wompi desde el navegador (llave pública).
- * Los datos de la tarjeta nunca pasan por la API de Arrox: a ella solo le llega el token.
- */
-async function tokenizeCard(cfg: WompiConfigDTO, card: { number: string; cvc: string; exp_month: string; exp_year: string; card_holder: string }) {
+// La tarjeta se tokeniza directo contra Wompi desde el navegador: a la API solo llega el token.
+async function tokenizeCard(
+  cfg: WompiConfigDTO,
+  card: { number: string; cvc: string; exp_month: string; exp_year: string; card_holder: string },
+) {
   if (cfg.mode === "mock") return "tok_mock";
   let res: Response;
   try {
@@ -75,7 +75,8 @@ export function CardForm({ config, onDone }: { config: WompiConfigDTO; onDone: (
     e.preventDefault();
     const digits = number.replace(/\D/g, "");
     const errs: Record<string, string> = {};
-    if (digits.length < 13 || digits.length > 19 || (!mock && !luhn(digits))) errs.number = "Número de tarjeta inválido";
+    if (digits.length < 13 || digits.length > 19 || (!mock && !luhn(digits)))
+      errs.number = "Número de tarjeta inválido";
     if (holder.trim().length < 5) errs.holder = "Escribe el nombre como aparece en la tarjeta";
     const mm = Number(month);
     if (!/^\d{2}$/.test(month) || mm < 1 || mm > 12) errs.month = "Mes inválido (01 a 12)";
@@ -107,7 +108,6 @@ export function CardForm({ config, onDone }: { config: WompiConfigDTO; onDone: (
         acceptanceToken: config.acceptanceToken,
         personalDataAuthToken: config.personalDataAuthToken,
       });
-      // Borramos los datos de la tarjeta de la memoria del formulario.
       setNumber("");
       setCvc("");
       setMonth("");

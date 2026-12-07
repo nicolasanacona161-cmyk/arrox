@@ -97,7 +97,12 @@ function ResetForm() {
           </Link>
         </Notice>
       )}
-      <Field id="password" label="Contraseña nueva" error={errors.password} hint="Mínimo 8 caracteres, con letras y números">
+      <Field
+        id="password"
+        label="Contraseña nueva"
+        error={errors.password}
+        hint="Mínimo 8 caracteres, con letras y números"
+      >
         <PasswordInput
           id="password"
           name="password"

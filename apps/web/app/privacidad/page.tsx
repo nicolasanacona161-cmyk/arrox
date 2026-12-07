@@ -29,7 +29,9 @@ export default function PrivacidadPage() {
       <ul>
         <li>Crear y administrar tu cuenta y prestarte el servicio contratado.</li>
         <li>Procesar los pagos de la suscripción y emitir los soportes correspondientes.</li>
-        <li>Enviarte avisos sobre el servicio (nuevas predicciones, estado de la suscripción) dentro de la Plataforma.</li>
+        <li>
+          Enviarte avisos sobre el servicio (nuevas predicciones, estado de la suscripción) dentro de la Plataforma.
+        </li>
         <li>Enviarte alertas por WhatsApp, solo si lo autorizas expresamente.</li>
         <li>Atender peticiones, quejas y reclamos, y cumplir obligaciones legales.</li>
         <li>Elaborar estadísticas internas de uso con datos agregados o anonimizados.</li>
@@ -42,15 +44,17 @@ export default function PrivacidadPage() {
         <li>Solicitar prueba de la autorización otorgada.</li>
         <li>Ser informado sobre el uso que se ha dado a tus datos.</li>
         <li>Presentar quejas ante la Superintendencia de Industria y Comercio (SIC).</li>
-        <li>Revocar la autorización y/o pedir la supresión de los datos cuando no exista un deber legal de conservarlos.</li>
+        <li>
+          Revocar la autorización y/o pedir la supresión de los datos cuando no exista un deber legal de conservarlos.
+        </li>
         <li>Acceder gratuitamente a tus datos personales.</li>
       </ul>
 
       <h2>4. Cómo ejercer tus derechos</h2>
       <p>
-        Escribe a [correo de contacto] indicando tu nombre, correo registrado y la solicitud. Las consultas se
-        responden en máximo diez (10) días hábiles y los reclamos en máximo quince (15) días hábiles, prorrogables en
-        los términos del artículo 15 de la Ley 1581 de 2012.
+        Escribe a [correo de contacto] indicando tu nombre, correo registrado y la solicitud. Las consultas se responden
+        en máximo diez (10) días hábiles y los reclamos en máximo quince (15) días hábiles, prorrogables en los términos
+        del artículo 15 de la Ley 1581 de 2012.
       </p>
 
       <h2>5. Encargados y transferencias</h2>

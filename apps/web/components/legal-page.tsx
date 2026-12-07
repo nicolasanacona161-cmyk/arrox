@@ -1,15 +1,7 @@
 import { Scale } from "lucide-react";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
-export function LegalPage({
-  title,
-  updated,
-  children,
-}: {
-  title: string;
-  updated: string;
-  children: React.ReactNode;
-}) {
+export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
   return (
     <>
       <SiteHeader />

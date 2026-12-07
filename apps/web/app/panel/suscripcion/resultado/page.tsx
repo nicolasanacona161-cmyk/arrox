@@ -11,7 +11,7 @@ import { fmtDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 const POLL_MS = 3000;
-const MAX_POLLS = 60; // ~3 minutos
+const MAX_POLLS = 60;
 
 export default function ResultadoPage() {
   return (
@@ -23,7 +23,6 @@ export default function ResultadoPage() {
 
 function Resultado() {
   const params = useSearchParams();
-  // Wompi vuelve con ?id=<transacción>; la API acepta referencia o id de transacción.
   const reference = params.get("reference") || lastCheckoutRef() || params.get("id");
   const { refresh } = useSession();
   const [payment, setPayment] = useState<PaymentDTO | null>(null);
@@ -102,7 +101,9 @@ function Resultado() {
           <>
             <CircleX aria-hidden="true" className="mx-auto size-20 text-sube" />
             <h1 className="mt-4 text-4xl">{st === "DECLINED" ? "El pago fue rechazado" : "El pago no se completó"}</h1>
-            <p className="mt-2 text-lg text-tinta-2">No se hizo ningún cobro. Puedes intentarlo de nuevo con otro medio.</p>
+            <p className="mt-2 text-lg text-tinta-2">
+              No se hizo ningún cobro. Puedes intentarlo de nuevo con otro medio.
+            </p>
           </>
         )}
       </div>
@@ -136,7 +137,10 @@ function Box({ children }: { children: React.ReactNode }) {
 function Waiting({ stalled }: { stalled?: boolean }) {
   return (
     <div className="text-center" role="status">
-      <Hourglass aria-hidden="true" className="mx-auto size-16 animate-[brillo_1.6s_ease-in-out_infinite] text-espiga" />
+      <Hourglass
+        aria-hidden="true"
+        className="mx-auto size-16 animate-[brillo_1.6s_ease-in-out_infinite] text-espiga"
+      />
       <h1 className="mt-4 text-3xl">{stalled ? "Tu pago sigue en proceso" : "Estamos confirmando tu pago…"}</h1>
       <p className="mt-2 text-tinta-2">
         {stalled

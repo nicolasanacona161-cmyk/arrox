@@ -3,7 +3,7 @@
 import { CalendarDays, CreditCard, Pause, Play, Receipt, Smartphone, Trash } from "lucide-react";
 import { useState } from "react";
 import { PLAN, formatCop, type SubscriptionDTO } from "@arrox/shared";
-import { PageTitle } from "@/components/panel-bits";
+import { PageTitle } from "@/components/panel/panel-header";
 import {
   EmptyState,
   ErrorState,
@@ -75,7 +75,6 @@ export default function SuscripcionPage() {
         <ErrorState error={sub.error} onRetry={sub.reload} />
       ) : s ? (
         <div className="space-y-6">
-          {/* Estado */}
           <section aria-labelledby="estado" className="tarjeta costura relative p-5 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="estado" className="text-2xl">
@@ -97,7 +96,11 @@ export default function SuscripcionPage() {
               </div>
               <div>
                 <p className="text-sm text-tinta-2">
-                  {s.status === "TRIALING" ? "La prueba termina" : s.cancelAtPeriodEnd ? "Acceso hasta" : "Próximo cobro"}
+                  {s.status === "TRIALING"
+                    ? "La prueba termina"
+                    : s.cancelAtPeriodEnd
+                      ? "Acceso hasta"
+                      : "Próximo cobro"}
                 </p>
                 <p className="flex items-center gap-1.5 text-lg font-bold">
                   <CalendarDays aria-hidden="true" className="size-5 text-tinta-3" />
@@ -107,13 +110,14 @@ export default function SuscripcionPage() {
             </div>
             {s.cancelAtPeriodEnd && (
               <Notice tone="alerta" className="mt-5">
-                Cancelaste el plan. Sigues con acceso hasta el {fmtDate(s.currentPeriodEnd ?? s.trialEndsAt)} y no se hará
-                ningún cobro más.
+                Cancelaste el plan. Sigues con acceso hasta el {fmtDate(s.currentPeriodEnd ?? s.trialEndsAt)} y no se
+                hará ningún cobro más.
               </Notice>
             )}
             {s.status === "PAST_DUE" && (
               <Notice tone="error" className="mt-5">
-                No pudimos cobrar tu último mes. Paga con PSE o Nequi, o inscribe otra tarjeta, para no perder el acceso.
+                No pudimos cobrar tu último mes. Paga con PSE o Nequi, o inscribe otra tarjeta, para no perder el
+                acceso.
               </Notice>
             )}
             {!s.hasAccess && (
@@ -133,7 +137,12 @@ export default function SuscripcionPage() {
                 </button>
               ) : (
                 (s.status === "ACTIVE" || s.status === "TRIALING" || s.status === "PAST_DUE") && (
-                  <button type="button" className="btn btn-borde" disabled={busy !== null} onClick={() => setConfirmCancel(true)}>
+                  <button
+                    type="button"
+                    className="btn btn-borde"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmCancel(true)}
+                  >
                     <Pause aria-hidden="true" className="size-5" /> Cancelar plan
                   </button>
                 )
@@ -141,7 +150,6 @@ export default function SuscripcionPage() {
             </div>
           </section>
 
-          {/* Pagar */}
           <section aria-labelledby="pagar" className="grid gap-4 md:grid-cols-2">
             <h2 id="pagar" className="sr-only">
               Formas de pago
@@ -168,10 +176,22 @@ export default function SuscripcionPage() {
                       Inscribir otra tarjeta
                     </button>
                   )}
-                  <button type="button" className="btn btn-suave btn-sm w-full" disabled={busy !== null} onClick={() => setConfirmRemove(true)}>
+                  <button
+                    type="button"
+                    className="btn btn-suave btn-sm w-full"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmRemove(true)}
+                  >
                     <Trash aria-hidden="true" className="size-4" /> Quitar cobro automático
                   </button>
-                  {showCard && <WompiCardSection onDone={(x) => { apply(x, "Tarjeta inscrita."); setShowCard(false); }} />}
+                  {showCard && (
+                    <WompiCardSection
+                      onDone={(x) => {
+                        apply(x, "Tarjeta inscrita.");
+                        setShowCard(false);
+                      }}
+                    />
+                  )}
                 </div>
               ) : (
                 <div className="mt-3">
@@ -201,16 +221,20 @@ export default function SuscripcionPage() {
                 <h3 className="text-xl">Pagar un mes con PSE o Nequi</h3>
               </div>
               <p className="mt-3 text-tinta-2">
-                Pagas un mes ({formatCop(s.priceCop)}) en la página segura de Wompi: PSE, Nequi, Bancolombia o tarjeta. Se
-                suma a los días que ya tienes.
+                Pagas un mes ({formatCop(s.priceCop)}) en la página segura de Wompi: PSE, Nequi, Bancolombia o tarjeta.
+                Se suma a los días que ya tienes.
               </p>
-              <button type="button" onClick={checkout} disabled={busy !== null} className="btn btn-espiga mt-auto min-h-14 w-full text-lg">
+              <button
+                type="button"
+                onClick={checkout}
+                disabled={busy !== null}
+                className="btn btn-espiga mt-auto min-h-14 w-full text-lg"
+              >
                 {busy === "checkout" ? <Spinner /> : null} Pagar {formatCop(s.priceCop)}
               </button>
             </div>
           </section>
 
-          {/* Pagos */}
           <section aria-labelledby="pagos" className="tarjeta overflow-hidden">
             <div className="flex items-center gap-2 px-5 pt-5">
               <Receipt aria-hidden="true" className="size-5 text-tinta-3" />
@@ -249,8 +273,8 @@ export default function SuscripcionPage() {
       <Modal open={confirmCancel} onClose={() => setConfirmCancel(false)} title="¿Cancelar tu plan?">
         <p className="text-tinta-2">
           No te cobraremos más. Sigues viendo precios y predicciones hasta el{" "}
-          <strong>{fmtDate(s?.status === "TRIALING" ? s.trialEndsAt : s?.currentPeriodEnd)}</strong>. Puedes reanudar cuando
-          quieras.
+          <strong>{fmtDate(s?.status === "TRIALING" ? s.trialEndsAt : s?.currentPeriodEnd)}</strong>. Puedes reanudar
+          cuando quieras.
         </p>
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" className="btn btn-suave" onClick={() => setConfirmCancel(false)}>

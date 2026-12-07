@@ -3,7 +3,8 @@
 import { ArrowRight, ChartLine, Tag } from "lucide-react";
 import Link from "next/link";
 import { SUBSCRIPTION_STATUSES, formatCop } from "@arrox/shared";
-import { AdminTitle, StatCard } from "@/components/admin-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
+import { StatCard } from "@/components/admin/stat-card";
 import { ErrorState, LoadingBlock, SUB_LABEL, cx } from "@/components/ui";
 import { api } from "@/lib/api";
 import { daysBetween, fmtDate, fmtDateTime, todayIso } from "@/lib/format";
@@ -33,9 +34,18 @@ export default function AdminResumen() {
       ) : s ? (
         <div className="space-y-8">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard tone="verde" label="Ingreso mensual recurrente (MRR)" value={formatCop(s.mrrCop)} hint={`${s.subscriptions.ACTIVE ?? 0} suscripciones activas`} />
+            <StatCard
+              tone="verde"
+              label="Ingreso mensual recurrente (MRR)"
+              value={formatCop(s.mrrCop)}
+              hint={`${s.subscriptions.ACTIVE ?? 0} suscripciones activas`}
+            />
             <StatCard label="Ingresos últimos 30 días" value={formatCop(s.revenueLast30dCop)} hint="Pagos aprobados" />
-            <StatCard label="Tenderos" value={s.users.tenderos} hint={`${s.users.newLast30d} nuevos en 30 días · ${s.users.total} usuarios en total`} />
+            <StatCard
+              label="Tenderos"
+              value={s.users.tenderos}
+              hint={`${s.users.newLast30d} nuevos en 30 días · ${s.users.total} usuarios en total`}
+            />
             <StatCard
               tone={s.pendingForecasts > 0 ? "espiga" : "default"}
               label="Predicciones pendientes"
@@ -52,7 +62,11 @@ export default function AdminResumen() {
               <div className="mt-4 flex h-4 overflow-hidden rounded-full bg-papel-2" aria-hidden="true">
                 {SUBSCRIPTION_STATUSES.map((k) =>
                   s.subscriptions[k] ? (
-                    <div key={k} className={BAR[k]} style={{ width: `${(s.subscriptions[k] / Math.max(1, totalSubs)) * 100}%` }} />
+                    <div
+                      key={k}
+                      className={BAR[k]}
+                      style={{ width: `${(s.subscriptions[k] / Math.max(1, totalSubs)) * 100}%` }}
+                    />
                   ) : null,
                 )}
               </div>
@@ -76,7 +90,9 @@ export default function AdminResumen() {
                 </div>
                 <p className="mt-1 font-display text-2xl">{fmtDate(s.lastPriceDate)}</p>
                 {priceAge !== null && priceAge > 7 && (
-                  <p className="mt-1 text-sm font-bold text-alerta">Hace {priceAge} días: conviene cargar precios nuevos.</p>
+                  <p className="mt-1 text-sm font-bold text-alerta">
+                    Hace {priceAge} días: conviene cargar precios nuevos.
+                  </p>
                 )}
                 <Link href="/admin/precios" className="enlace mt-3 inline-flex min-h-11 items-center gap-1">
                   Cargar precios <ArrowRight aria-hidden="true" className="size-4" />
@@ -86,7 +102,9 @@ export default function AdminResumen() {
                 <div className="flex items-center gap-2 text-tinta-2">
                   <ChartLine aria-hidden="true" className="size-5" /> Última predicción publicada
                 </div>
-                <p className="mt-1 font-display text-2xl">{s.lastPublishedForecastAt ? fmtDateTime(s.lastPublishedForecastAt) : "Ninguna aún"}</p>
+                <p className="mt-1 font-display text-2xl">
+                  {s.lastPublishedForecastAt ? fmtDateTime(s.lastPublishedForecastAt) : "Ninguna aún"}
+                </p>
                 <Link href="/admin/predicciones" className="enlace mt-3 inline-flex min-h-11 items-center gap-1">
                   Ir a predicciones <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>

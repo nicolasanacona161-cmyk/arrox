@@ -3,7 +3,7 @@
 import { CalendarPlus, ClipboardPaste, Save, TableProperties, TriangleAlert, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { UNIT_LABEL, formatPct, pctChange, type PriceEntryInput } from "@arrox/shared";
-import { AdminTitle } from "@/components/admin-bits";
+import { AdminTitle } from "@/components/admin/admin-title";
 import { ErrorState, LoadingBlock, Notice, Spinner, cx } from "@/components/ui";
 import { api, errorMessage, type PriceGridDTO } from "@/lib/api";
 import { addDaysIso, daysBetween, fmtShort, fmtThousands, parseCop, todayIso } from "@/lib/format";
@@ -78,10 +78,7 @@ function PriceGrid({
   const dates = useMemo(() => [...new Set([...data.dates, ...extraDates])].sort(), [data.dates, extraDates]);
   const products = data.products;
 
-  const original = useCallback(
-    (pid: string, date: string) => data.cells[pid]?.[date]?.priceCop ?? null,
-    [data.cells],
-  );
+  const original = useCallback((pid: string, date: string) => data.cells[pid]?.[date]?.priceCop ?? null, [data.cells]);
   const valueOf = useCallback(
     (pid: string, date: string): number | null => {
       const e = edits[pid]?.[date];
@@ -91,7 +88,6 @@ function PriceGrid({
     [edits, original],
   );
 
-  /** Valor de ~1 semana antes (el más reciente con al menos 6 días de diferencia). */
   const weekBefore = useCallback(
     (pid: string, date: string): number | null => {
       for (let i = dates.length - 1; i >= 0; i--) {
@@ -216,7 +212,14 @@ function PriceGrid({
             Nueva columna
           </label>
           <div className="flex gap-2">
-            <input id="newdate" type="date" className="campo w-44" value={newDate} max={addDaysIso(todayIso(), 1)} onChange={(e) => setNewDate(e.target.value)} />
+            <input
+              id="newdate"
+              type="date"
+              className="campo w-44"
+              value={newDate}
+              max={addDaysIso(todayIso(), 1)}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
             <button type="button" className="btn btn-borde" onClick={() => addColumn(newDate)}>
               <CalendarPlus aria-hidden="true" className="size-5" /> Agregar
             </button>
@@ -226,7 +229,15 @@ function PriceGrid({
           Agregar «hoy»
         </button>
         <div className="ml-auto flex gap-2">
-          <button type="button" className="btn btn-suave" disabled={!dirty || saving} onClick={() => { setEdits({}); setExtraDates([]); }}>
+          <button
+            type="button"
+            className="btn btn-suave"
+            disabled={!dirty || saving}
+            onClick={() => {
+              setEdits({});
+              setExtraDates([]);
+            }}
+          >
             <Undo2 aria-hidden="true" className="size-5" /> Descartar
           </button>
           <button type="button" className="btn btn-primario" disabled={!dirty || saving} onClick={save}>
@@ -243,7 +254,8 @@ function PriceGrid({
           <span aria-hidden="true" className="size-3.5 rounded bg-espiga-2" /> Cambio sin guardar
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <TriangleAlert aria-hidden="true" className="size-4 text-sube" /> Varía más de {ALERT_PCT} % contra la semana anterior: revisa la digitación
+          <TriangleAlert aria-hidden="true" className="size-4 text-sube" /> Varía más de {ALERT_PCT} % contra la semana
+          anterior: revisa la digitación
         </span>
         <span>Deja una celda vacía y guarda para borrar ese precio. Enter baja a la siguiente fila.</span>
       </p>
@@ -266,7 +278,10 @@ function PriceGrid({
           <tbody>
             {products.map((p, row) => (
               <tr key={p.id}>
-                <th scope="row" className="sticky left-0 z-10 bg-crudo text-left font-normal normal-case tracking-normal text-tinta">
+                <th
+                  scope="row"
+                  className="sticky left-0 z-10 bg-crudo text-left font-normal normal-case tracking-normal text-tinta"
+                >
                   <span className="block font-bold">{p.name}</span>
                   <span className="text-xs text-tinta-2">
                     {p.slug} · {UNIT_LABEL[p.unit]}
@@ -303,7 +318,10 @@ function PriceGrid({
                           )}
                         />
                         {alert && (
-                          <span id={`${id}-alert`} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2">
+                          <span
+                            id={`${id}-alert`}
+                            className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2"
+                          >
                             <TriangleAlert aria-hidden="true" className="size-4 text-sube" />
                             <span className="sr-only">Variación de {formatPct(pct)} contra la semana anterior</span>
                           </span>
