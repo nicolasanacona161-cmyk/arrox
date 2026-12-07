@@ -1,0 +1,35 @@
+# Todo Arrox con Docker (alternativa al Postgres embebido y a PM2).
+#   docker compose -f infra/docker/docker-compose.yml --env-file .env up --build
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: arrox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arrox_local}
+      POSTGRES_DB: arrox
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arrox"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.api }
+    env_file: ../../.env
+    environment:
+      DATABASE_URL: postgresql://arrox:${POSTGRES_PASSWORD:-arrox_local}@db:5432/arrox
+      JOBS_ENABLED: "true"
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.web }
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "3000:3000"
+    depends_on: [api]
+
+volumes:
+  pgdata:
