@@ -2,6 +2,7 @@
 
 > Investigación hecha el **7 de diciembre de 2026**, con fuentes oficiales de cada proveedor cuando fue posible.
 > Los valores marcados como **(estimado)** no se pudieron confirmar en una fuente oficial o dependen del uso real.
+> La misma cuenta con una suscripción de $20.000 está en `informacion/informes/cuenta-suscripcion-20000.md`.
 > Esto no es asesoría tributaria ni legal. Lo de impuestos hay que confirmarlo con un contador antes de inscribirse en un régimen.
 
 ---
