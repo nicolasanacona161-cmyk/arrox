@@ -12,7 +12,7 @@ La fuente oficial es el **DANE-SIPSA**, con su serie de precios del arroz y subp
 
 El precio nacional es el promedio simple de los municipios que reporta el DANE ese mes. Se fecha el día 15, la mitad del mes que resume. El DANE no publica precios por marca (Diana, Roa, Florhuila) ni por calidad (excelso, premium). Por eso esos productos están ocultos hasta que tengas una fuente propia para ellos.
 
-- **Historial completo:** `npm run db:import-sipsa` descarga del DANE la serie desde 2013 y reemplaza la serie oficial ya cargada. No toca los precios que hayas escrito a mano. Las alarmas no suenan con el importador.
+- **Historial completo:** `npm run db:import-sipsa` descarga del DANE la serie desde 2013 y reemplaza la serie oficial ya cargada. Con archivos propios (`npm run db:import-sipsa -- archivo.xlsx`) solo reemplaza los meses que trae el archivo. Guarda los archivos en `informacion/cargar-a-la-pagina`. No toca los precios que hayas escrito a mano. Las alarmas no suenan con el importador.
 - **El mes nuevo:** cuando el DANE publique, escribe el precio del mes en `/admin/precios`, con fecha del día 15. Así suenan las alarmas de los tenderos. Para calcularlo puedes volver a correr el importador y copiar el último valor.
 
 ## Siembra de arroz (dos veces al año)

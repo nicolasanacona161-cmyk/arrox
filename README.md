@@ -25,7 +25,7 @@ packages/
   notifications/       notificaciones en la página y WhatsApp (desactivado)
 infra/                 Nginx, PM2, Docker y guía de despliegue
 docs/                  arquitectura, API, operación y costos
-informacion/           boletines del DANE usados como referencia (ENAM, arroz mecanizado)
+informacion/           boletines del DANE de referencia; cargar-a-la-pagina/ (archivos por cargar) e informes/
 scripts/               arranque local y respaldos
 ```
 

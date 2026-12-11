@@ -51,7 +51,7 @@ Admin carga precios ─► Generar predicción ─► DRAFT ─► (edita valore
                                    La predicción publicada anterior pasa a ARCHIVED (queda en el historial)
 ```
 
-Motor (`packages/prediction`): normaliza a semanas, combina Holt amortiguado + índices estacionales mensuales + regresión reciente, pondera por error de backtest, usa el **paddy verde como indicador adelantado** (estima el rezago paddy → bulto) y genera frases en español para el tendero. El admin siempre tiene la última palabra: puede ajustar el precio esperado y la fecha antes de aprobar; se guarda el valor original del modelo (`modelPrice`) para medir después qué tan bien acierta cada uno.
+Motor (`packages/prediction`): normaliza a semanas, prueba cinco modelos ("no cambia", inercia, Holt amortiguado, estacional y regresión reciente) contra el pasado y se queda con la mezcla que menos se equivoca, nunca peor que "el precio no cambia". El **paddy verde** y el **área sembrada** solo ajustan la predicción si bajan el error de ese examen. Genera frases en español para el tendero. Detalle en `docs/tecnico/modelo-de-prediccion.md`. El admin siempre tiene la última palabra: puede ajustar el precio esperado y la fecha antes de aprobar; se guarda el valor original del modelo (`modelPrice`) para medir después qué tan bien acierta cada uno.
 
 ## Suscripción
 

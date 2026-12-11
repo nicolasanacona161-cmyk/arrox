@@ -155,10 +155,17 @@ try {
       update: { name: m.name, category: m.category, unit: m.unit, brand: null, active: true },
       create: { slug: m.slug, name: m.name, category: m.category, unit: m.unit, sortOrder: m.sortOrder },
     });
-    // La serie oficial se reemplaza completa; los precios que el admin cargue a mano no se tocan.
-    await prisma.priceEntry.deleteMany({ where: { productId: product.id, source: SOURCE } });
     const factor = KG[m.unit] / 1000;
     const entries = [...months.entries()].sort(([a], [b]) => a.localeCompare(b));
+    // Se reemplaza la serie oficial solo en los meses que traen los archivos (cargar solo 2026 no borra 2013-2025).
+    // Los precios que el admin cargue a mano no se tocan.
+    await prisma.priceEntry.deleteMany({
+      where: {
+        productId: product.id,
+        source: SOURCE,
+        date: { gte: new Date(`${entries[0]![0]}T00:00:00Z`), lte: new Date(`${entries.at(-1)![0]}T00:00:00Z`) },
+      },
+    });
     for (const [month, prices] of entries) {
       const avgTon = prices.reduce((a, b) => a + b, 0) / prices.length;
       const priceCop = Math.round((avgTon * factor) / m.round) * m.round;
