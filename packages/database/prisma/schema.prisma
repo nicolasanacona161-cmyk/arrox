@@ -1,7 +1,6 @@
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
   moduleFormat = "esm"
 }
 
@@ -15,45 +14,45 @@ enum Role {
 }
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  passwordHash  String
-  name          String
-  businessName  String
-  phone         String
-  city          String
-  role          Role     @default(TENDERO)
-  whatsappOptIn Boolean  @default(false)
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  name            String
+  businessName    String
+  phone           String
+  city            String
+  role            Role      @default(TENDERO)
+  whatsappOptIn   Boolean   @default(false)
   acceptedTermsAt DateTime?
-  lastLoginAt   DateTime?
-  disabledAt    DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  lastLoginAt     DateTime?
+  disabledAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  sessions        Session[]
-  resetTokens     PasswordResetToken[]
-  subscription    Subscription?
-  paymentSources  PaymentSource[]
-  payments        Payment[]
-  notifications   Notification[]
-  priceAlerts     PriceAlert[]
-  outboundMessages OutboundMessage[]
-  priceEntries    PriceEntry[]       @relation("PriceCreatedBy")
-  forecastsCreated  Forecast[]       @relation("ForecastCreatedBy")
-  forecastsApproved Forecast[]       @relation("ForecastApprovedBy")
-  auditLogs       AuditLog[]
+  sessions          Session[]
+  resetTokens       PasswordResetToken[]
+  subscription      Subscription?
+  paymentSources    PaymentSource[]
+  payments          Payment[]
+  notifications     Notification[]
+  priceAlerts       PriceAlert[]
+  outboundMessages  OutboundMessage[]
+  priceEntries      PriceEntry[]         @relation("PriceCreatedBy")
+  forecastsCreated  Forecast[]           @relation("ForecastCreatedBy")
+  forecastsApproved Forecast[]           @relation("ForecastApprovedBy")
+  auditLogs         AuditLog[]
 }
 
 /// Sesión del lado del servidor. La cookie guarda un token opaco; aquí solo su hash SHA-256.
 model Session {
-  id         String   @id @default(cuid())
-  userId     String
-  tokenHash  String   @unique
-  userAgent  String?
-  ip         String?
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -69,13 +68,13 @@ model PasswordResetToken {
 }
 
 model Plan {
-  code       String   @id // "MENSUAL"
-  name       String
-  priceCop   Int
-  trialDays  Int
-  periodDays Int
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now())
+  code          String         @id // "MENSUAL"
+  name          String
+  priceCop      Int
+  trialDays     Int
+  periodDays    Int
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
   subscriptions Subscription[]
 }
 
@@ -121,15 +120,15 @@ enum PaymentSourceType {
 
 /// Fuente de pago tokenizada en Wompi (nunca guardamos datos de tarjeta).
 model PaymentSource {
-  id                     String            @id @default(cuid())
-  userId                 String
-  type                   PaymentSourceType
-  wompiPaymentSourceId   Int               @unique
-  label                  String            // "VISA •••• 4242"
-  status                 String            // AVAILABLE | INACTIVE
-  createdAt              DateTime          @default(now())
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subscriptions Subscription[]
+  id                   String            @id @default(cuid())
+  userId               String
+  type                 PaymentSourceType
+  wompiPaymentSourceId Int               @unique
+  label                String // "VISA •••• 4242"
+  status               String // AVAILABLE | INACTIVE
+  createdAt            DateTime          @default(now())
+  user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptions        Subscription[]
 }
 
 enum PaymentStatus {
@@ -150,10 +149,10 @@ model Payment {
   amountInCents      Int
   currency           String        @default("COP")
   status             PaymentStatus @default(PENDING)
-  method             String?       // CARD, NEQUI, PSE, BANCOLOMBIA_TRANSFER...
+  method             String? // CARD, NEQUI, PSE, BANCOLOMBIA_TRANSFER...
   /// Periodo que cubre este pago (para extender la suscripción al aprobarse).
   periodDays         Int           @default(30)
-  appliedAt          DateTime?     // cuándo se aplicó a la suscripción (idempotencia)
+  appliedAt          DateTime? // cuándo se aplicó a la suscripción (idempotencia)
   statusMessage      String?
   raw                Json?
   createdAt          DateTime      @default(now())
@@ -198,18 +197,18 @@ enum Unit {
 }
 
 model Product {
-  id        String          @id @default(cuid())
-  slug      String          @unique
-  name      String
-  category  ProductCategory
-  brand     String?
-  unit      Unit
-  active    Boolean         @default(true)
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  name        String
+  category    ProductCategory
+  brand       String?
+  unit        Unit
+  active      Boolean         @default(true)
   /// Producto de referencia que se muestra gratis en la página pública.
-  isReference Boolean       @default(false)
-  sortOrder Int             @default(0)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  isReference Boolean         @default(false)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
   prices        PriceEntry[]
   forecastItems ForecastItem[]
@@ -292,7 +291,7 @@ model ForecastItem {
   /// [{ date, price, lower, upper }] semana a semana.
   series         Json
   method         String
-  explanation    Json      // string[]
+  explanation    Json // string[]
   adminNote      String?
 
   forecast Forecast @relation(fields: [forecastId], references: [id], onDelete: Cascade)
@@ -358,19 +357,19 @@ enum OutboundStatus {
 
 /// Cola de mensajes externos. WhatsApp queda PREPARADO: se encolan como SKIPPED mientras el canal esté apagado.
 model OutboundMessage {
-  id          String          @id @default(cuid())
-  userId      String
-  channel     OutboundChannel
-  to          String
-  template    String
-  payload     Json
-  status      OutboundStatus  @default(QUEUED)
-  providerId  String?
-  error       String?
-  attempts    Int             @default(0)
-  sentAt      DateTime?
-  createdAt   DateTime        @default(now())
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String          @id @default(cuid())
+  userId     String
+  channel    OutboundChannel
+  to         String
+  template   String
+  payload    Json
+  status     OutboundStatus  @default(QUEUED)
+  providerId String?
+  error      String?
+  attempts   Int             @default(0)
+  sentAt     DateTime?
+  createdAt  DateTime        @default(now())
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
 }
@@ -378,7 +377,7 @@ model OutboundMessage {
 model AuditLog {
   id        String   @id @default(cuid())
   actorId   String?
-  action    String   // PRICE_UPSERT, FORECAST_APPROVE, SUBSCRIPTION_EXTEND...
+  action    String // PRICE_UPSERT, FORECAST_APPROVE, SUBSCRIPTION_EXTEND...
   entity    String
   entityId  String?
   data      Json?
@@ -388,4 +387,33 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+enum PlantingKind {
+  /// Medición del DANE (Encuesta Nacional de Arroz Mecanizado, ENAM).
+  OFFICIAL
+  /// Intención o proyección de siembra (Fedearroz, MinAgricultura…), cargada a mano por el administrador.
+  INTENTION
+}
+
+/// Área sembrada de arroz mecanizado en un semestre, total nacional.
+model PlantingReport {
+  id          String       @id @default(cuid())
+  year        Int
+  /// 1 = primer semestre (siembras de enero a junio), 2 = segundo semestre.
+  semester    Int
+  kind        PlantingKind
+  plantedHa   Int
+  /// Producción en paddy verde de ese semestre (cosecha de las siembras del semestre anterior).
+  productionT Int?
+  /// Fecha en que se conoció el dato. El motor no lo usa antes de esa fecha.
+  publishedAt DateTime     @db.Date
+  source      String
+  notes       String?
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([year, semester, kind])
+  @@index([publishedAt])
 }

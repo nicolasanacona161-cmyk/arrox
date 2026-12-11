@@ -46,10 +46,11 @@ Usuarios de prueba (solo locales):
 | Administrador | admin@arrox.local | Admin12345 |
 | Tendero | tendero@arrox.local | Tendero12345 |
 
-La semilla carga precios simulados para desarrollar. Para usar los precios oficiales del DANE (SIPSA, arroz en molinos, mensual desde 2023) en su lugar:
+La semilla carga precios simulados para desarrollar. Para usar los precios oficiales del DANE (SIPSA, arroz en molinos, mensual desde 2013) y el área sembrada por semestre (ENAM, desde 2000) en su lugar:
 
 ```bash
 npm run db:import-sipsa -- --reemplazar-simulados
+npm run db:import-enam
 ```
 
 Wompi arranca en modo `mock` (no cobra).
@@ -64,7 +65,8 @@ Wompi arranca en modo `mock` (no cobra).
 | `npm run typecheck` | Verificación de tipos de todo el monorepo |
 | `npm run format` | Formatea el código con Prettier |
 | `npm run db:import-sipsa` | Descarga del DANE la serie oficial de precios del arroz en molinos y la carga |
-| `npm run forecast:evaluate` | Error del motor sobre los precios cargados |
+| `npm run db:import-enam` | Descarga del DANE el área sembrada de arroz por semestre (ENAM) y la carga |
+| `npm run forecast:evaluate` | Examen del motor con los precios cargados (`-- 12 --sin-siembra` para compararlo sin la siembra) |
 | `npm run jobs:run` | Ejecuta una vez las tareas de cobro y renovación |
 
 ## Documentación

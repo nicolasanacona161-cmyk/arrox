@@ -17,7 +17,8 @@
     "reset": "prisma migrate reset --force",
     "studio": "prisma studio",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "import-sipsa": "tsx scripts/import-sipsa.ts"
+    "import-sipsa": "tsx scripts/import-sipsa.ts",
+    "import-enam": "tsx scripts/import-enam.ts"
   },
   "dependencies": {
     "@arrox/shared": "*",

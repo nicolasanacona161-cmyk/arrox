@@ -143,3 +143,14 @@ export const priceAlertSchema = z.object({
   onDrop: z.boolean(),
 });
 export type PriceAlertInput = z.infer<typeof priceAlertSchema>;
+
+/** Intención o proyección de siembra de un semestre (Fedearroz, MinAgricultura…), cargada por el administrador. */
+export const plantingIntentionSchema = z.object({
+  year: z.number().int().min(2000).max(2100),
+  semester: z.union([z.literal(1), z.literal(2)]),
+  plantedHa: z.number().int().min(1000, "Área muy baja: escriba hectáreas").max(2_000_000),
+  publishedAt: isoDate,
+  source: z.string().trim().min(3, "Diga de dónde sale el dato").max(160),
+  notes: z.string().trim().max(500).optional(),
+});
+export type PlantingIntentionInput = z.infer<typeof plantingIntentionSchema>;

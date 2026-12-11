@@ -229,3 +229,41 @@ export interface PriceAlertDTO {
   alert: { active: boolean; thresholdPct: number; onDrop: boolean } | null;
   latestPrice: number | null;
 }
+
+export interface PlantingReportDTO {
+  id: string;
+  /** "2026-I" */
+  period: string;
+  year: number;
+  semester: 1 | 2;
+  kind: "OFFICIAL" | "INTENTION";
+  plantedHa: number;
+  /** Cambio % frente al área oficial del mismo semestre del año anterior. */
+  changePct: number | null;
+  productionT: number | null;
+  publishedAt: string;
+  source: string;
+  notes: string | null;
+}
+
+export interface PlantingCaseDTO {
+  period: string;
+  changePct: number;
+  /** Cambio % del precio en los 6 meses siguientes a la publicación del dato. */
+  priceChangePct: number;
+}
+
+export interface PlantingSummaryDTO {
+  /** Último dato oficial del DANE. */
+  latest: PlantingReportDTO | null;
+  /** Intención de siembra de un semestre que el DANE aún no ha medido. */
+  intention: PlantingReportDTO | null;
+  /** Producto con que se miden los casos (el de referencia). */
+  product: { name: string; unitLabel: string } | null;
+  /** Cambio % del precio desde que se publicó el último dato oficial hasta el último precio. */
+  priceSinceLatestPct: number | null;
+  /** Semestres pasados con un cambio de siembra parecido (≥ 10 % en el mismo sentido) y lo que hizo el precio. */
+  similarCases: PlantingCaseDTO[];
+  /** Últimos semestres oficiales, del más antiguo al más reciente. */
+  history: PlantingReportDTO[];
+}

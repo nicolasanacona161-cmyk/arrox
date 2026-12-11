@@ -16,6 +16,7 @@ import { forecastsRouter } from "./modules/forecasts/routes";
 import { marketRouter } from "./modules/market/routes";
 import { alertsRouter } from "./modules/alerts/routes";
 import { notificationsRouter } from "./modules/notifications/routes";
+import { plantingRouter } from "./modules/planting/routes";
 import { publicRouter } from "./modules/public/routes";
 import { webhooksRouter } from "./modules/webhooks/routes";
 
@@ -74,6 +75,7 @@ export function createApp(): Express {
   api.use("/forecasts", forecastsRouter());
   api.use("/notifications", notificationsRouter());
   api.use("/alerts", alertsRouter());
+  api.use("/planting", plantingRouter());
   api.use("/billing", billingRouter());
   api.use("/admin", adminRouter());
 

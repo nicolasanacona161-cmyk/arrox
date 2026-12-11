@@ -14,13 +14,14 @@ Archivos del motor (`packages/prediction/src`):
 | `models.ts` | Índices estacionales y los cinco modelos: Holt amortiguado, estacional, regresión lineal, "no cambia" e inercia. |
 | `backtest.ts` | Pruebas con origen rodante, MAPE, búsqueda de pesos, escala del rango y aciertos de dirección. |
 | `lead.ts` | Paddy como indicador adelantado: rezago, correlación y ajuste. |
+| `planting.ts` | Área sembrada por semestre (ENAM del DANE o intención de siembra): efecto medido sobre el precio y ajuste. |
 | `math.ts` | Utilidades: media, regresión lineal, correlación, `clamp`, redondeo a 2 decimales. |
 | `explain.ts` | Frases en español para el tendero. |
 | `types.ts` | Tipos de entrada y salida, y `InsufficientDataError`. |
 
 ## 1. Resumen
 
-El motor toma el historial de precios de un producto, lo pasa a un precio por semana (las semanas sin dato se rellenan por interpolación, pero quedan marcadas) y calcula cinco proyecciones: "el precio no cambia" (repite el último precio), inercia (prolonga el último cambio y lo va apagando), Holt amortiguado, estacional y la línea recta de las últimas 12 semanas. Antes de predecir, se para en fechas pasadas con dato real, predice con lo que se sabía entonces y mide el error solo contra datos reales. Con esas pruebas busca la mezcla de modelos que menos se equivoca. "No cambia" e inercia siempre compiten; los otros tres solo entran si, cada uno por su cuenta, le ganan a "no cambia" al menos un 5 %, y la mezcla solo se usa si también le gana al menos un 5 %. Si no, la predicción es "el precio no cambia". El paddy verde corrige la predicción solo si baja el error de las pruebas al menos un 5 %. Al final redondea los precios, arma un rango del 80 % con los errores reales de las pruebas, decide si el precio sube, baja o se mantiene (umbral del 2 %) y asigna como confianza la tasa con que el motor acertó esa dirección en las pruebas.
+El motor toma el historial de precios de un producto, lo pasa a un precio por semana (las semanas sin dato se rellenan por interpolación, pero quedan marcadas) y calcula cinco proyecciones: "el precio no cambia" (repite el último precio), inercia (prolonga el último cambio y lo va apagando), Holt amortiguado, estacional y la línea recta de las últimas 12 semanas. Antes de predecir, se para en fechas pasadas con dato real, predice con lo que se sabía entonces y mide el error solo contra datos reales. Con esas pruebas busca la mezcla de modelos que menos se equivoca. "No cambia" e inercia siempre compiten; los otros tres solo entran si, cada uno por su cuenta, le ganan a "no cambia" al menos un 5 %, y la mezcla solo se usa si también le gana al menos un 5 %. Si no, la predicción es "el precio no cambia". El paddy verde corrige la predicción solo si baja el error de las pruebas al menos un 5 %, y lo mismo vale para el área sembrada del semestre (menos siembra, precio más alto unos meses después). Al final redondea los precios, arma un rango del 80 % con los errores reales de las pruebas, decide si el precio sube, baja o se mantiene (umbral del 2 %) y asigna como confianza la tasa con que el motor acertó esa dirección en las pruebas.
 
 ## 2. Entradas y salidas
 
@@ -30,6 +31,7 @@ Entrada (`types.ts`, `ForecastOptions`):
 - `horizonWeeks` (H): semanas a predecir. El motor acepta enteros de 1 a 52 (`engine.ts`, lanza `RangeError` fuera de ese rango). La API restringe más: de 2 a 26, con 12 por defecto (`packages/shared/src/schemas.ts`).
 - `thresholdPct`: umbral de tendencia. Por defecto `TREND_THRESHOLD_PCT = 2` (`packages/shared/src/constants.ts`); la API lo pasa explícitamente con ese mismo valor.
 - `leadingIndicator`: serie del paddy verde. La API (`apps/api/src/modules/admin/forecast.service.ts`) usa el primer producto de categoría `PADDY` y no se la pasa al propio paddy.
+- `planting`: área sembrada por semestre, con su fecha de publicación (ver 3.9). La API la arma con la tabla `PlantingReport`.
 - `asOf`: fecha de corte opcional. Se ignoran datos posteriores. La API pasa la fecha de hoy: como el dato mensual del DANE llega con rezago, la proyección arranca hoy y no en la fecha del último dato, y el cambio se mide contra ese último precio oficial.
 
 Salida principal (`ProductForecast`): `currentPrice`, `predictedPrice`, `peakPrice`, `peakDate`, `changePct`, `trend`, `expectedDate`, `confidence`, `lowerBound`, `upperBound`, la serie semanal con `price`, `lower`, `upper`, la etiqueta `method`, las frases `explanation` y `diagnostics`.
@@ -74,8 +76,8 @@ Las semanas interpoladas se usan para la estacionalidad, Holt, la regresión, el
   - Estacionalidad: requiere al menos `SEASONAL_MIN_WEEKS = 52` semanas y, en la práctica, entre 60 y 64 (ver 3.4).
   - Inercia: requiere al menos `MOMENTUM_MIN_OBS = 6` semanas con dato real; con menos, repite el último precio (ver 3.5).
   - Paddy: requiere al menos 8 semanas de paddy y 16 parejas de cambios semanales por rezago (ver 3.8).
-  - Rango: requiere al menos 8 errores en el backtest para calibrarse (ver 3.9).
-  - Confianza: se mide por aciertos de dirección solo con al menos 6 pruebas, y se castiga si hay menos de 52 semanas (ver 3.11).
+  - Rango: requiere al menos 8 errores en el backtest para calibrarse (ver 3.10).
+  - Confianza: se mide por aciertos de dirección solo con al menos 6 pruebas, y se castiga si hay menos de 52 semanas (ver 3.12).
 
 ### 3.4 Índices estacionales mensuales (`models.ts`, `seasonalFactors` y `factorAt`)
 
@@ -131,7 +133,7 @@ $$\hat x^{Holt}_{T+h} = \left(\ell_n + b_n \sum_{i=1}^{h}\phi^i\right)\cdot s_{T
 
 Como φ < 1, la tendencia se va frenando: con φ = 0,9, aunque el horizonte sea infinito la tendencia acumulada nunca pasa de 9 veces la pendiente semanal.
 
-Este ajuste también produce el **error relativo a 1 paso**, que solo se usa como respaldo del rango (3.9):
+Este ajuste también produce el **error relativo a 1 paso**, que solo se usa como respaldo del rango (3.10):
 
 $$\sigma_{rel} = \sqrt{\frac{1}{n-1}\sum_{t=2}^{n}\left(\frac{e_t}{\hat d_t}\right)^2}$$
 
@@ -268,7 +270,27 @@ $$MAPE_{paddy} < (1 - 0.05)\cdot MAPE_{combinación}$$
 
 En ese caso, $MAPE_{paddy}$ pasa a ser el `backtestMape` y el camino ajustado es el que se usa para el rango y la confianza. Si no, se ignora. El rezago aceptado queda en `diagnostics.paddyLagWeeks` y en la etiqueta `+paddy-lagL`.
 
-### 3.9 Rango del 80 % (`backtest.ts`, `errorsOf` e `intervalScale`; `engine.ts`)
+### 3.9 Área sembrada (`planting.ts`, `engine.ts`)
+
+**Entrada.** `options.planting` es una lista de datos por semestre: `{ period, publishedAt, changePct, official }`, donde `changePct` es el cambio % del área sembrada de arroz mecanizado frente al mismo semestre del año anterior. La API arma la lista con la tabla `PlantingReport`: las mediciones del DANE (ENAM, desde 2000) y las intenciones de siembra que cargue el administrador. Las dos se comparan siempre contra el dato **oficial** del año anterior.
+
+**Qué se sabía en cada fecha.** Para una fecha de corte $t$, de cada semestre se toma el último dato con `publishedAt` ≤ $t$ (la intención primero; la medición del DANE cuando sale) y como fecha de publicación $P$ la del primer dato conocido. Con $g = \ln(1 + \text{changePct}/100)$.
+
+**Efecto medido.** Con los semestres cuyo $P + 26$ semanas ya pasó antes del corte, y con la serie semanal del producto:
+
+$y_j = \ln\frac{x_{P_j + 26}}{x_{P_j}}, \qquad \beta = \frac{\sum (g_j - \bar g)(y_j - \bar y)}{\sum (g_j - \bar g)^2}$
+
+Se exigen al menos 8 semestres (`MIN_PLANTING_PAIRS`) y una correlación negativa clara, $\rho < -\max(0{,}3;\ 2/\sqrt{n})$. $\beta$ se limita a $[-1, 0]$: menos siembra solo puede subir el precio, y nunca más que proporcionalmente.
+
+**Ajuste.** El efecto de cada semestre llega en línea recta durante 26 semanas (`PLANTING_RAMP_WEEKS`, una cosecha) desde su publicación. Al camino de la combinación (ya con el paddy, si se usa) que arranca en la semana $t$ se le suma lo que falta por llegar:
+
+$\hat x'_{t+k} = \hat x_{t+k}\cdot \exp\Big(\beta \sum_j g_j\,[\,\text{rampa}(t + k - P_j) - \text{rampa}(t - P_j)\,]\Big), \qquad \text{rampa}(w) = \min(1, \max(0, w/26))$
+
+**Filtro.** En cada prueba del backtest el efecto se vuelve a medir solo con lo sabido en su origen. La siembra se usa solo si baja el error al menos un 5 % (`MIN_LEAD_GAIN`). Si pasa, la etiqueta termina en `+siembra`, `diagnostics.plantingBeta` guarda $\beta$ y la explicación añade una frase con el último semestre conocido.
+
+**Con los datos reales hoy no pasa el filtro** (ver sección 6). Por eso el panel del tendero muestra la siembra como contexto aparte, sin mover la predicción.
+
+### 3.10 Rango del 80 % (`backtest.ts`, `errorsOf` e `intervalScale`; `engine.ts`)
 
 El rango se calibra con los errores reales del backtest, medidos sobre el camino final (con paddy, si se aceptó).
 
@@ -287,11 +309,11 @@ El rango se calibra con los errores reales del backtest, medidos sobre el camino
 
 $k$ cuenta desde el último dato, incluido el `gap` si hay `asOf`. El factor $\sqrt{k}$ supone que la incertidumbre crece con la raíz del número de semanas. `lowerBound` y `upperBound` son los de la última semana del horizonte.
 
-### 3.10 Redondeo comercial (`engine.ts`, `roundPrice`)
+### 3.11 Redondeo comercial (`engine.ts`, `roundPrice`)
 
 Todos los precios publicados se redondean al múltiplo más cercano de 50 pesos si el valor es menor que 500.000, o de 1.000 pesos si es igual o mayor.
 
-### 3.11 Resultados finales (`engine.ts`)
+### 3.12 Resultados finales (`engine.ts`)
 
 - **`predictedPrice`:** precio redondeado de la última semana del horizonte.
 - **`changePct`:** con `currentPrice` sin redondear y resultado redondeado a 2 decimales:
@@ -320,7 +342,7 @@ Todos los precios publicados se redondean al múltiplo más cercano de 50 pesos 
 - **`method`:** por ejemplo `ensemble(naive 0.60, momentum 0.40)+estacional-mensual+paddy-lag4`. Lista solo los modelos con peso mayor que 0. `+estacional-mensual` indica que se calcularon índices estacionales (Holt y la regresión los usan), aunque el modelo estacional quede con peso 0.
 - **`diagnostics`:** número de observaciones, semanas de historial `n`, `backtestMape` y `naiveMape` redondeados a 4 decimales, `directionTests` (las pruebas $P$ usadas para la confianza) y rezago del paddy.
 
-### 3.12 Frases para el tendero (`explain.ts`)
+### 3.13 Frases para el tendero (`explain.ts`)
 
 Son de 2 a 5 frases, armadas con los mismos números:
 
@@ -353,7 +375,11 @@ Son de 2 a 5 frases, armadas con los mismos números:
 | Modelos que siempre compiten (`BASE_MODELS`) | "no cambia" e inercia | `backtest.ts` |
 | Mejora para entrar (`MIN_GAIN_TO_ENTER`) | 5 % frente a "no cambia" | `backtest.ts` |
 | Mejora de la combinación (`MIN_GAIN_OVER_NAIVE`) | 5 % frente a "no cambia" | `backtest.ts` |
-| Mejora exigida al paddy (`MIN_LEAD_GAIN`) | 5 % frente a la combinación | `engine.ts` |
+| Mejora exigida al paddy y a la siembra (`MIN_LEAD_GAIN`) | 5 % frente a la combinación | `engine.ts` |
+| Semanas en que llega el efecto de la siembra (`PLANTING_RAMP_WEEKS`) | 26 | `planting.ts` |
+| Semestres mínimos para medir la siembra (`MIN_PLANTING_PAIRS`) | 8 | `planting.ts` |
+| Correlación mínima de la siembra (`MIN_PLANTING_CORR`) | −máx(0,3; 2/√semestres) | `planting.ts` |
+| Rango de β de la siembra | [−1, 0] | `planting.ts` |
 | Rezago máximo del paddy (`MAX_LAG`) | 10 semanas | `lead.ts` |
 | Correlación mínima (`MIN_LAG_CORR`) | máx(0,3; 2,5/√parejas) | `lead.ts` |
 | Parejas mínimas por rezago (`MIN_LAG_PAIRS`) | 16 | `lead.ts` |
@@ -430,6 +456,16 @@ Lectura: en arroz blanco el motor mejora un poco a "no cambia" a 2 y 3 meses; en
 - La estacionalidad promedio de 2013–2022 empeoró las predicciones de 2023–2026: el patrón por mes no fue estable.
 - Holt, estacional y regresión, cada uno solo, quedaron peor que "no cambia". Por ejemplo, en arroz blanco a 3 meses: Holt 5,0 %, estacional 4,9 % y regresión 6,2 %, contra 3,6 % de "no cambia". Por eso el motor los deja fuera salvo que demuestren una mejora del 5 % en las pruebas.
 
+### Área sembrada (ENAM, 2000–2026)
+
+Se cruzó el cambio del área sembrada de cada semestre (frente al mismo semestre del año anterior, fechado cuando el DANE lo publica: agosto para el primer semestre y febrero del año siguiente para el segundo) con el cambio del precio después:
+
+- La relación existe y tiene el signo esperado. Con 27 semestres desde 2013, la correlación con el cambio del bulto va de −0,4 a 1 mes a −0,66 a 12 meses. Es más fuerte cuanto más largo el plazo.
+- Las 4 veces que la siembra cayó más de 10 % (2014-I, 2018-I, 2021-II, 2025-II), el bulto cambió +33 %, 0 %, +27 % y +4 % en los 6 meses siguientes. Nunca bajó.
+- Pero **no mejora la predicción a 1–3 meses**. Forzando su uso en el mismo examen (`npm run forecast:evaluate`), el error del bulto fue 1,6 / 2,5 / 3,5 % contra 1,4 / 2,5 / 3,3 % sin ella; el empacado mejoró a 2–3 meses (2,2 y 2,5 % contra 2,4 y 2,8 %) y el paddy empeoró (2,4 / 4,3 / 5,8 % contra 2,2 / 3,9 / 5,2 %). El filtro del motor la descarta, y con razón.
+
+Por eso la siembra se muestra al tendero como señal de mediano plazo, con los casos parecidos, y no cambia el número de la predicción. Si en el futuro el examen muestra que mejora, el motor la usará solo.
+
 ## 7. Limitaciones
 
 - **Poca ventaja sobre "no cambia".** Con los datos del DANE, el motor hoy apenas iguala o mejora levemente a "el precio no cambia" (sección 6). Su valor principal está en el rango calibrado con errores reales y en la señal de inercia, no en acertar el precio exacto.
@@ -440,6 +476,7 @@ Lectura: en arroz blanco el motor mejora un poco a "no cambia" a 2 y 3 meses; en
 - **El rango es empírico, pero no exacto.** Se calibra con el cuantil 80 % de los errores del backtest, todos los plazos mezclados bajo el supuesto de que el error crece con $\sqrt{k}$, y con las mismas pruebas que eligieron los pesos. En el examen mes a mes cubrió entre 73 % y 91 %. Con menos de 8 errores se usa el respaldo de Holt, que supone errores normales y es solo nominal.
 - **Qué significa la confianza.** Es la tasa con que el motor acertó si el precio subía, bajaba o se mantenía, medida en el último dato real de cada prueba; con la API eso es a unos 3 meses. Hoy da entre 29 % y 42 % para los productos del DANE. No es la probabilidad de que el precio llegue al valor mostrado. Con unas 35 pruebas, esa tasa tiene un margen de unos ±8 puntos.
 - **La tendencia se frena.** "No cambia" e inercia, los modelos que más pesan con los datos reales, no anticipan cambios de dirección: la inercia prolonga el último cambio y lo apaga en pocos meses. Holt amortiguado y la regresión, cuando entran, también suavizan.
+- **La siembra es una señal lenta.** El DANE publica cada semestre y con meses de rezago, y con 27 semestres medibles el efecto es incierto. Su relación con el precio es más clara a 6–12 meses que en el horizonte de la predicción (12–14 semanas).
 - **El paddy tiene un uso limitado.** Solo se usa una relación positiva, con rezago de 1 a 10 semanas y β ≤ 1, y solo si baja el error al menos un 5 %. Solo aprovecha cambios del paddy que ya ocurrieron, y después del rezago el ajuste queda fijo. Se usa una sola serie de paddy: el primer producto de categoría `PADDY`.
 - **La tendencia mira solo el final.** `trend` y `changePct` comparan el precio actual con el de la última semana. Un precio que sube y vuelve a bajar dentro del horizonte puede salir `STABLE`; para eso existe la frase del pico. El redondeo a 50 o 1.000 pesos puede mover `changePct` unas centésimas cerca del umbral del 2 %.
 - **El administrador tiene la última palabra.** Puede editar el precio esperado antes de publicar. El valor original del modelo se guarda aparte (ver `docs/tecnico/arquitectura.md`).

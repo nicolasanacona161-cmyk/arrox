@@ -17,6 +17,7 @@ import { logger } from "../../lib/logger";
 import { DIAGNOSTIC_PREFIX, forecastInclude, toForecastDTO } from "../../lib/mappers";
 import { enqueueForecastWhatsApp, inAppChannel } from "../../services/notify";
 import { sendForecastAlerts } from "../alerts/service";
+import { plantingEstimates } from "../planting/service";
 
 const UNIT_NOUN: Record<Product["unit"], string> = {
   BULTO_50KG: "El bulto de",
@@ -63,6 +64,7 @@ function diagnosticsLine(d: ProductForecast["diagnostics"]): string {
     `si dijera "no cambia": ${d.naiveMape === null ? "n/d" : `${(d.naiveMape * 100).toFixed(2).replace(".", ",")} %`}`,
     `pruebas de dirección: ${d.directionTests}`,
     `rezago paddy: ${d.paddyLagWeeks === null ? "n/d" : `${d.paddyLagWeeks} semanas`}`,
+    `efecto siembra: ${d.plantingBeta === null ? "no se usa" : d.plantingBeta.toFixed(2).replace(".", ",")}`,
   ];
   return `${DIAGNOSTIC_PREFIX}${parts.join(" · ")}`;
 }
@@ -100,6 +102,7 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
     orderBy: [{ active: "desc" }, { sortOrder: "asc" }],
   });
   const paddySeries = paddy ? await loadSeries(paddy.id) : [];
+  const planting = await plantingEstimates();
 
   const results: { product: Product; fc: ProductForecast; lastDate: string }[] = [];
   const skipped: { product: Product; weeks: number | null; reason: string }[] = [];
@@ -114,6 +117,7 @@ export async function generateForecast(req: Request, input: GenerateForecastInpu
         // Proyecta desde hoy aunque el último dato oficial sea de hace semanas (el DANE publica mensual y con rezago).
         asOf: todayIsoDate(),
         ...(!isPaddy && paddySeries.length > 0 ? { leadingIndicator: paddySeries } : {}),
+        ...(planting.length > 0 ? { planting } : {}),
       });
       results.push({ product, fc, lastDate: series.at(-1)?.date ?? "" });
     } catch (err) {

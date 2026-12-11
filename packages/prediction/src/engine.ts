@@ -12,6 +12,7 @@ import {
 import { isoOfWeek, parseIsoDate, weekIndexOf } from "./calendar";
 import { buildExplanation } from "./explain";
 import { applyLead, estimateLead, type LeadSignal } from "./lead";
+import { applyPlanting, estimatePlanting, knownPlanting, prepareEstimates, type PlantingSignal } from "./planting";
 import { clamp, round2 } from "./math";
 import { MODEL_NAMES, runModels, SEASONAL_MIN_WEEKS, type ModelName } from "./models";
 import { cleanObservations, MIN_WEEKS, toWeekly } from "./series";
@@ -21,7 +22,7 @@ import { InsufficientDataError, type ForecastPoint, type ForecastProduct } from 
 const Z80 = 1.28;
 /** Pruebas mínimas para medir la confianza como tasa de acierto de la dirección. */
 const MIN_DIRECTION_TESTS = 6;
-/** El ajuste del paddy solo se usa si baja el error del backtest al menos un 5 %. */
+/** El ajuste del paddy y el de la siembra solo se usan si bajan el error del backtest al menos un 5 %. */
 const MIN_LEAD_GAIN = 0.05;
 
 /** Redondeo comercial: múltiplos de 50 (< 500.000) o de 1.000. */
@@ -88,6 +89,30 @@ export const forecastProduct: ForecastProduct = (series, options) => {
     if (lead) path = applyLead(path, lastWeek, lastValue, lead, lead.lastWeek);
   }
 
+  // La siembra también tiene que ganarse el puesto. En cada prueba el efecto se mide solo con lo sabido entonces.
+  let planting: PlantingSignal | null = null;
+  const plantingEstimates = prepareEstimates(options.planting ?? []);
+  if (plantingEstimates.length > 0 && haveBacktest) {
+    const sig = estimatePlanting(weekly, plantingEstimates, originWeek);
+    if (sig) {
+      const before = pathOf;
+      const perWindow = new Map<number, PlantingSignal | null>();
+      const withPlanting = (w: BacktestWindow) => {
+        const week = weekly.start + w.origin;
+        if (!perWindow.has(w.origin)) perWindow.set(w.origin, estimatePlanting(weekly, plantingEstimates, week));
+        const s = perWindow.get(w.origin) ?? null;
+        return s ? applyPlanting(before(w), week, s, week) : before(w);
+      };
+      const adjMape = mapeOf(windows, withPlanting);
+      if (Number.isFinite(adjMape) && backtestMape !== null && adjMape < backtestMape * (1 - MIN_LEAD_GAIN)) {
+        planting = sig;
+        backtestMape = adjMape;
+        pathOf = withPlanting;
+        path = applyPlanting(path, lastWeek, sig, originWeek);
+      }
+    }
+  }
+
   // Rango de 80 % con los errores reales del backtest; sin pruebas suficientes, ±1,28σ√h con σ del ajuste de Holt.
   const scale = haveBacktest ? intervalScale(errorsOf(windows, pathOf)) : null;
   const sigmaRel = Number.isFinite(run.relRmse) ? run.relRmse : 0;
@@ -132,12 +157,13 @@ export const forecastProduct: ForecastProduct = (series, options) => {
     .join(", ");
   // La temporada solo cuenta (y solo se menciona) si algún modelo que la usa pasó el examen.
   const usesSeason = run.factors !== null && (weights.seasonal > 0 || weights["holt-damped"] > 0 || weights.linear > 0);
-  const method = `ensemble(${wl})${usesSeason ? "+estacional-mensual" : ""}${lead ? `+paddy-lag${lead.lag}` : ""}`;
+  const method = `ensemble(${wl})${usesSeason ? "+estacional-mensual" : ""}${lead ? `+paddy-lag${lead.lag}` : ""}${planting ? "+siembra" : ""}`;
 
   const explanation = buildExplanation({
     weekly,
     factors: usesSeason ? run.factors : null,
     lead,
+    planting: planting ? (knownPlanting(planting.estimates, originWeek).at(-1) ?? null) : null,
     originWeek,
     lastWeek,
     points,
@@ -172,6 +198,7 @@ export const forecastProduct: ForecastProduct = (series, options) => {
       naiveMape: naiveMape !== null ? Math.round(naiveMape * 10_000) / 10_000 : null,
       directionTests: dir.total,
       paddyLagWeeks: lead ? lead.lag : null,
+      plantingBeta: planting ? round2(planting.beta) : null,
     },
   };
 };

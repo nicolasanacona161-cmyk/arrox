@@ -3,10 +3,14 @@
 //
 //   npm run forecast:evaluate            horizonte de la predicción actual: 12 semanas
 //   npm run forecast:evaluate -- 8
+//   npm run forecast:evaluate -- 12 --sin-siembra   el mismo examen sin los datos de siembra, para comparar
 import { prisma } from "@arrox/database";
-import { forecastProduct, InsufficientDataError, type Observation } from "@arrox/prediction";
+import { forecastProduct, InsufficientDataError, type Observation, type PlantingEstimate } from "@arrox/prediction";
+import { plantingEstimates } from "../modules/planting/service";
 
-const horizon = Number(process.argv[2] ?? 12);
+const args = process.argv.slice(2);
+const horizon = Number(args.find((a) => !a.startsWith("--")) ?? 12);
+const usePlanting = !args.includes("--sin-siembra");
 const THRESHOLD = 2;
 const DAY = 86_400_000;
 const TEST_SPAN_DAYS = 3 * 365;
@@ -27,7 +31,7 @@ interface Score {
   inRange: number;
 }
 
-function walkForward(series: Observation[], lead: Observation[] | undefined): Score[] {
+function walkForward(series: Observation[], lead: Observation[] | undefined, planting: PlantingEstimate[]): Score[] {
   const scores: Score[] = AHEAD.map(() => ({ n: 0, err: [], naive: [], dir: 0, dirNaive: 0, inRange: 0 }));
   const lastMs = Date.parse(series.at(-1)!.date);
   for (let i = 0; i < series.length - 1; i++) {
@@ -41,6 +45,7 @@ function walkForward(series: Observation[], lead: Observation[] | undefined): Sc
         asOf: origin.date,
         thresholdPct: THRESHOLD,
         leadingIndicator: lead?.filter((o) => o.date <= origin.date),
+        planting,
       });
     } catch {
       continue;
@@ -77,13 +82,21 @@ async function main() {
     ps.map((p) => ({ date: iso(p.date), priceCop: p.priceCop }));
   const paddy = products.find((p) => p.category === "PADDY");
   const paddySeries = paddy ? toObs(paddy.prices) : undefined;
+  // El motor solo usa cada dato de siembra desde su fecha de publicación.
+  const planting = usePlanting ? await plantingEstimates() : [];
+  console.log(usePlanting ? `Con datos de siembra (${planting.length} semestres).` : "Sin datos de siembra.");
 
   for (const p of products) {
     const series = toObs(p.prices);
     const lead = p.category === "PADDY" ? undefined : paddySeries;
     console.log(`\n${p.name} (${series.length} datos, ${series[0]?.date ?? "-"} → ${series.at(-1)?.date ?? "-"})`);
     try {
-      const f = forecastProduct(series, { horizonWeeks: horizon, asOf: iso(new Date()), leadingIndicator: lead });
+      const f = forecastProduct(series, {
+        horizonWeeks: horizon,
+        asOf: iso(new Date()),
+        leadingIndicator: lead,
+        planting,
+      });
       console.log(
         `  Hoy: ${f.currentPrice} → ${f.predictedPrice} (${f.changePct.toFixed(1)} %, ${f.trend}) · rango ${f.lowerBound}–${f.upperBound} · confianza ${Math.round(f.confidence * 100)} %`,
       );
@@ -100,7 +113,7 @@ async function main() {
     console.log(
       `  ${pad("", 8)}${pad("pruebas", 9)}${pad("error", 9)}${pad("no cambia", 11)}${pad("dirección", 15)}${pad("no cambia", 11)}en el rango 80 %`,
     );
-    walkForward(series, lead).forEach((s, idx) => {
+    walkForward(series, lead, planting).forEach((s, idx) => {
       if (s.n === 0) return;
       console.log(
         `  ${pad(`+${AHEAD[idx]} ${unit}`, 8)}${pad(s.n, 9)}${pad(pct(avg(s.err)), 9)}${pad(pct(avg(s.naive)), 11)}` +

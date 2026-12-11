@@ -1,6 +1,7 @@
 import type { Trend } from "@arrox/shared";
 import { fechaLarga, MONTHS, monthOfWeek, weekIndexOf } from "./calendar";
 import type { LeadSignal } from "./lead";
+import type { KnownPlanting } from "./planting";
 import { factorAt, SEASONAL_MIN_WEEKS } from "./models";
 import type { WeeklySeries } from "./series";
 import type { ForecastPoint } from "./types";
@@ -9,6 +10,8 @@ export interface ExplainCtx {
   weekly: WeeklySeries;
   factors: number[] | null;
   lead: LeadSignal | null;
+  /** Último semestre de siembra conocido, solo si la siembra pasó el examen. */
+  planting: KnownPlanting | null;
   originWeek: number;
   lastWeek: number;
   points: ForecastPoint[];
@@ -35,6 +38,13 @@ function pesos(n: number): string {
       .toString()
       .replace(/\B(?=(\d{3})+(?!\d))/g, ".")
   );
+}
+
+/** "2026-I" → "el primer semestre de 2026" */
+function periodoLargo(period: string): string {
+  const m = /^(\d{4})-(I{1,2})$/.exec(period);
+  if (!m) return period;
+  return `el ${m[2] === "I" ? "primer" : "segundo"} semestre de ${m[1]}`;
 }
 
 /** De 2 a 5 frases cortas, sin jerga, para el tendero. */
@@ -95,6 +105,17 @@ export function buildExplanation(c: ExplainCtx): string[] {
         out.push(`El paddy se ha mantenido estable en ${semanas}, así que no esperamos empujones por ese lado.`);
       }
     }
+  }
+
+  if (c.planting && Math.abs(c.planting.changePct) >= 3) {
+    const p = c.planting;
+    const fuente = p.official ? "según el DANE" : "según la intención de siembra";
+    const sem = periodoLargo(p.period);
+    out.push(
+      p.changePct < 0
+        ? `En ${sem} se sembró ${pct(p.changePct, 0)} % menos arroz que un año antes (${fuente}): menos cosecha suele empujar el precio hacia arriba.`
+        : `En ${sem} se sembró ${pct(p.changePct, 0)} % más arroz que un año antes (${fuente}): más cosecha suele frenar el precio.`,
+    );
   }
 
   const endDate = fechaLarga(weekIndexOf(lastPoint.date));

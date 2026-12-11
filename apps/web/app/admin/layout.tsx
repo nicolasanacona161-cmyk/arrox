@@ -1,6 +1,17 @@
 "use client";
 
-import { ChartLine, LayoutDashboard, LogOut, Package, Receipt, ScrollText, Store, Tag, Users } from "lucide-react";
+import {
+  ChartLine,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  Receipt,
+  ScrollText,
+  Sprout,
+  Store,
+  Tag,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ErrorState, Logo, Skeleton, cx } from "@/components/ui";
@@ -10,6 +21,7 @@ const NAV = [
   { href: "/admin", label: "Resumen", Icon: LayoutDashboard, exact: true },
   { href: "/admin/precios", label: "Precios", Icon: Tag },
   { href: "/admin/predicciones", label: "Predicciones", Icon: ChartLine },
+  { href: "/admin/siembra", label: "Siembra", Icon: Sprout },
   { href: "/admin/usuarios", label: "Usuarios", Icon: Users },
   { href: "/admin/pagos", label: "Pagos", Icon: Receipt },
   { href: "/admin/productos", label: "Productos", Icon: Package },

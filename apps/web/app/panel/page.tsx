@@ -9,6 +9,7 @@ import { AlertBanner } from "@/components/panel/alert-banner";
 import { ForecastHero, Recommendation, mainItem } from "@/components/panel/forecast-hero";
 import { MarginCalculator } from "@/components/panel/margin-calculator";
 import { PageTitle, PanelError } from "@/components/panel/panel-header";
+import { PlantingCard } from "@/components/panel/planting-card";
 import { PriceCard } from "@/components/panel/price-card";
 import { ProductPicker } from "@/components/panel/product-picker";
 import { PriceChart } from "@/components/price-chart";
@@ -151,6 +152,8 @@ export default function PanelInicio() {
               )}
             </section>
           )}
+
+          <PlantingCard />
 
           <MarginCalculator key={bultoRef ?? "x"} defaultBulto={bultoRef} />
 

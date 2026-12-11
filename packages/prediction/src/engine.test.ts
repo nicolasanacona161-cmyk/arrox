@@ -239,3 +239,53 @@ test("cambios mensuales con inercia ⇒ usa el modelo de inercia", () => {
   assert.ok(f.method.includes("momentum"), f.method);
   assert.ok(f.diagnostics.backtestMape! < f.diagnostics.naiveMape!, "mejora a 'no cambia'");
 });
+
+/** Siembra semestral sintética: cada dato se publica en agosto o febrero y mueve el precio en los 6 meses siguientes. */
+function plantingWorld(effect: number, seed: number) {
+  const r = rng(seed);
+  const estimates: { period: string; publishedAt: string; changePct: number }[] = [];
+  for (let y = 2014; y <= 2023; y++) {
+    estimates.push({ period: `${y}-I`, publishedAt: `${y}-08-10`, changePct: (r() - 0.5) * 50 });
+    estimates.push({ period: `${y}-II`, publishedAt: `${y + 1}-02-10`, changePct: (r() - 0.5) * 50 });
+  }
+  let noise = 0;
+  const s = monthly(120, (m) => {
+    const ms = Date.UTC(2014, m, 15);
+    noise += (r() - 0.5) * 0.03;
+    let eff = 0;
+    for (const e of estimates) {
+      const weeks = (ms - Date.parse(e.publishedAt + "T00:00:00Z")) / (7 * DAY);
+      eff += effect * Math.log(1 + e.changePct / 100) * Math.min(1, Math.max(0, weeks / 26));
+    }
+    return 150_000 * Math.exp(noise + eff);
+  });
+  return { s, estimates };
+}
+
+test("menos siembra ⇒ precio más alto: el motor mide el efecto y lo usa", () => {
+  const { s, estimates } = plantingWorld(-0.6, 21);
+  const f = forecastProduct(s, { horizonWeeks: 12, planting: estimates });
+  checkInvariants(f, 12);
+  assert.ok(f.method.endsWith("+siembra"), f.method);
+  assert.ok(
+    f.diagnostics.plantingBeta! < -0.3 && f.diagnostics.plantingBeta! >= -1,
+    String(f.diagnostics.plantingBeta),
+  );
+  const sin = forecastProduct(s, { horizonWeeks: 12 });
+  assert.ok(f.diagnostics.backtestMape! < sin.diagnostics.backtestMape!, "baja el error del backtest");
+});
+
+test("siembra sin relación con el precio ⇒ no se usa", () => {
+  const { s } = plantingWorld(-0.6, 21);
+  const { estimates } = plantingWorld(-0.6, 99);
+  const f = forecastProduct(s, { horizonWeeks: 12, planting: estimates });
+  assert.equal(f.diagnostics.plantingBeta, null);
+  assert.ok(!f.method.includes("siembra"), f.method);
+});
+
+test("un dato de siembra publicado después de asOf no se usa", () => {
+  const { s, estimates } = plantingWorld(-0.6, 21);
+  const late = estimates.map((e) => ({ ...e, publishedAt: "2030-01-01" }));
+  const f = forecastProduct(s, { horizonWeeks: 12, planting: late });
+  assert.equal(f.diagnostics.plantingBeta, null);
+});

@@ -10,6 +10,7 @@ import {
   isoDate,
   paginationSchema,
   PAYMENT_STATUSES,
+  plantingIntentionSchema,
   productSchema,
   rejectForecastSchema,
 } from "@arrox/shared";
@@ -17,7 +18,7 @@ import { requireAdmin } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
 import { audit } from "../../lib/audit";
 import { parseIsoDate } from "../../lib/dates";
-import { notFound } from "../../lib/errors";
+import { badRequest, notFound } from "../../lib/errors";
 import { param, parseWith } from "../../lib/http";
 import {
   forecastInclude,
@@ -36,6 +37,7 @@ import {
   rejectForecast,
 } from "./forecast.service";
 import { adminStats, adminUpdateSubscription, bulkUpsertPrices, listUsers, priceGrid } from "./service";
+import { listPlanting, periodLabel, saveIntention } from "../planting/service";
 
 const pricesQuery = z.object({
   productId: z.string().min(1).optional(),
@@ -117,6 +119,34 @@ export function adminRouter(): Router {
     if (!entry) throw notFound("Precio no encontrado");
     await prisma.priceEntry.delete({ where: { id } });
     await audit(req, "PRICE_DELETE", "PriceEntry", id, { ...toPriceEntryDTO(entry) });
+    res.status(204).end();
+  });
+
+  // Siembra: los datos del DANE se cargan con `npm run db:import-enam`; aquí solo las intenciones de siembra.
+  r.get("/planting", async (_req, res) => {
+    res.json(await listPlanting());
+  });
+
+  r.post("/planting/intention", validateBody(plantingIntentionSchema), async (req, res) => {
+    const saved = await saveIntention(req.body, req.auth?.user.id ?? null);
+    await audit(req, "PLANTING_INTENTION_SAVE", "PlantingReport", saved.id, {
+      period: periodLabel(saved.year, saved.semester),
+      plantedHa: saved.plantedHa,
+      source: saved.source,
+    });
+    res.status(201).json({ ok: true });
+  });
+
+  r.delete("/planting/:id", async (req, res) => {
+    const id = param(req, "id");
+    const row = await prisma.plantingReport.findUnique({ where: { id } });
+    if (!row) throw notFound("Dato de siembra no encontrado");
+    if (row.kind !== "INTENTION") throw badRequest("Los datos del DANE no se borran desde aquí");
+    await prisma.plantingReport.delete({ where: { id } });
+    await audit(req, "PLANTING_INTENTION_DELETE", "PlantingReport", id, {
+      period: periodLabel(row.year, row.semester),
+      plantedHa: row.plantedHa,
+    });
     res.status(204).end();
   });
 

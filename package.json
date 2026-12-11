@@ -17,6 +17,7 @@
     "db:deploy": "npm run deploy --workspace @arrox/database",
     "db:seed": "npm run seed --workspace @arrox/database",
     "db:import-sipsa": "npm run import-sipsa --workspace @arrox/database --",
+    "db:import-enam": "npm run import-enam --workspace @arrox/database --",
     "db:reset": "npm run reset --workspace @arrox/database",
     "dev:api": "npm run dev --workspace @arrox/api",
     "dev:web": "npm run dev --workspace @arrox/web",

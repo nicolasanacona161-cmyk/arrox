@@ -17,6 +17,9 @@ import type {
   Paginated,
   PaymentDTO,
   PaymentStatus,
+  PlantingIntentionInput,
+  PlantingReportDTO,
+  PlantingSummaryDTO,
   PriceAlertDTO,
   PriceAlertInput,
   PriceEntryDTO,
@@ -226,6 +229,7 @@ export const api = {
   readNotification: (id: string) => post<void>(`/notifications/${enc(id)}/read`),
   readAllNotifications: () => post<void>("/notifications/read-all"),
   alerts: () => request<PriceAlertDTO[]>("/alerts"),
+  planting: () => request<PlantingSummaryDTO>("/planting/summary"),
   saveAlert: (productId: string, input: PriceAlertInput) => put<PriceAlertDTO[]>(`/alerts/${enc(productId)}`, input),
 
   subscription: () => request<SubscriptionDTO>("/billing/subscription"),
@@ -249,6 +253,9 @@ export const api = {
     bulkPrices: (input: BulkPricesInput) =>
       post<{ created: number; updated: number; alertsSent: number }>("/admin/prices/bulk", input),
     deletePrice: (id: string) => del<void>(`/admin/prices/${enc(id)}`),
+    planting: () => request<PlantingReportDTO[]>("/admin/planting"),
+    saveIntention: (input: PlantingIntentionInput) => post<{ ok: true }>("/admin/planting/intention", input),
+    deletePlanting: (id: string) => del<void>(`/admin/planting/${enc(id)}`),
     generateForecast: (input: GenerateForecastInput) => post<ForecastDTO>("/admin/forecasts/generate", input),
     forecasts: (status?: ForecastStatus) => request<ForecastDTO[]>("/admin/forecasts", { query: { status } }),
     forecast: (id: string) => request<ForecastDTO>(`/admin/forecasts/${enc(id)}`),

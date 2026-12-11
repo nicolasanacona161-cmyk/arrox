@@ -12,8 +12,16 @@ La fuente oficial es el **DANE-SIPSA**, con su serie de precios del arroz y subp
 
 El precio nacional es el promedio simple de los municipios que reporta el DANE ese mes. Se fecha el día 15, la mitad del mes que resume. El DANE no publica precios por marca (Diana, Roa, Florhuila) ni por calidad (excelso, premium). Por eso esos productos están ocultos hasta que tengas una fuente propia para ellos.
 
-- **Historial completo:** `npm run db:import-sipsa` descarga del DANE la serie desde 2023 y reemplaza la serie oficial ya cargada. No toca los precios que hayas escrito a mano. Las alarmas no suenan con el importador.
+- **Historial completo:** `npm run db:import-sipsa` descarga del DANE la serie desde 2013 y reemplaza la serie oficial ya cargada. No toca los precios que hayas escrito a mano. Las alarmas no suenan con el importador.
 - **El mes nuevo:** cuando el DANE publique, escribe el precio del mes en `/admin/precios`, con fecha del día 15. Así suenan las alarmas de los tenderos. Para calcularlo puedes volver a correr el importador y copiar el último valor.
+
+## Siembra de arroz (dos veces al año)
+
+Lo que se siembra hoy es la cosecha de dentro de unos meses. Arrox guarda el **área sembrada** de cada semestre, total nacional, de la Encuesta Nacional de Arroz Mecanizado (ENAM) del DANE y Fedearroz, desde el año 2000. Se ve en `/admin/siembra`, y el tendero la ve en su panel en la tarjeta "Cuánto arroz se sembró en el país".
+
+- **Cuando el DANE publique** (primer semestre: agosto; segundo semestre: febrero del año siguiente): corre `npm run db:import-enam`. Descarga el anexo más reciente de [dane.gov.co](https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/encuesta-de-arroz-mecanizado) y actualiza la serie. Si ya lo descargaste: `npm run db:import-enam -- anex-ENAM-Isem2026.xlsx`.
+- **Intención de siembra:** cuando Fedearroz o el Ministerio anuncien cuánto se piensa sembrar en un semestre, cárgalo en `/admin/siembra` → *Cargar intención de siembra*, con la fecha del anuncio y la fuente. El tendero lo ve hasta que el DANE publique la medición de ese semestre.
+- **Qué hace con la predicción:** el motor prueba la siembra con datos reales y solo la usa si baja el error. Hoy no lo baja a 1–3 meses (su efecto se nota más a 6–12 meses), así que se muestra como contexto y no mueve el número. Si sabes que una caída fuerte de la siembra va a pesar, puedes ajustar a mano el precio esperado del borrador.
 
 ## Rutina mensual (cuando el DANE publique el mes)
 
