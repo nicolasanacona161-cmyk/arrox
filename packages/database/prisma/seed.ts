@@ -1,9 +1,4 @@
-/**
- * Datos iniciales.
- *  - Siempre: plan MENSUAL, catálogo de productos y usuario admin (desde .env).
- *  - Solo si SEED_SAMPLE_DATA=true: tendero de prueba e historial de precios SIMULADO
- *    (2 años, semanal) para poder probar gráficas y predicciones. NO usar en producción.
- */
+// Plan, catálogo y admin siempre; con SEED_SAMPLE_DATA=true también tendero y 2 años de precios simulados (no usar en producción).
 import path from "node:path";
 import { config } from "dotenv";
 import bcrypt from "bcryptjs";
@@ -24,19 +19,70 @@ const PRODUCTS: {
   unit: Unit;
   sortOrder: number;
   isReference?: boolean;
-  /** Precio base de ejemplo (solo para datos simulados). */
   base: number;
 }[] = [
-  { slug: "blanco-corriente-bulto", name: "Arroz blanco corriente", category: "CORRIENTE", unit: "BULTO_50KG", sortOrder: 1, isReference: true, base: 158_000 },
-  { slug: "blanco-excelso-bulto", name: "Arroz blanco excelso", category: "EXCELSO", unit: "BULTO_50KG", sortOrder: 2, base: 172_000 },
-  { slug: "premium-bulto", name: "Arroz premium", category: "PREMIUM", unit: "BULTO_50KG", sortOrder: 3, base: 192_000 },
-  { slug: "diana-arroba", name: "Arroz Diana", category: "MARCA", brand: "Diana", unit: "ARROBA", sortOrder: 10, base: 54_000 },
-  { slug: "roa-arroba", name: "Arroz Roa", category: "MARCA", brand: "Roa", unit: "ARROBA", sortOrder: 11, base: 52_500 },
-  { slug: "florhuila-arroba", name: "Arroz Florhuila", category: "MARCA", brand: "Florhuila", unit: "ARROBA", sortOrder: 12, base: 51_000 },
-  { slug: "paddy-verde-tonelada", name: "Arroz paddy verde", category: "PADDY", unit: "TONELADA", sortOrder: 20, base: 1_550_000 },
+  {
+    slug: "blanco-corriente-bulto",
+    name: "Arroz blanco corriente",
+    category: "CORRIENTE",
+    unit: "BULTO_50KG",
+    sortOrder: 1,
+    isReference: true,
+    base: 158_000,
+  },
+  {
+    slug: "blanco-excelso-bulto",
+    name: "Arroz blanco excelso",
+    category: "EXCELSO",
+    unit: "BULTO_50KG",
+    sortOrder: 2,
+    base: 172_000,
+  },
+  {
+    slug: "premium-bulto",
+    name: "Arroz premium",
+    category: "PREMIUM",
+    unit: "BULTO_50KG",
+    sortOrder: 3,
+    base: 192_000,
+  },
+  {
+    slug: "diana-arroba",
+    name: "Arroz Diana",
+    category: "MARCA",
+    brand: "Diana",
+    unit: "ARROBA",
+    sortOrder: 10,
+    base: 54_000,
+  },
+  {
+    slug: "roa-arroba",
+    name: "Arroz Roa",
+    category: "MARCA",
+    brand: "Roa",
+    unit: "ARROBA",
+    sortOrder: 11,
+    base: 52_500,
+  },
+  {
+    slug: "florhuila-arroba",
+    name: "Arroz Florhuila",
+    category: "MARCA",
+    brand: "Florhuila",
+    unit: "ARROBA",
+    sortOrder: 12,
+    base: 51_000,
+  },
+  {
+    slug: "paddy-verde-tonelada",
+    name: "Arroz paddy verde",
+    category: "PADDY",
+    unit: "TONELADA",
+    sortOrder: 20,
+    base: 1_550_000,
+  },
 ];
 
-/** Generador pseudoaleatorio determinístico (mismos datos en cada seed). */
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -45,7 +91,6 @@ function rng(seed: number) {
   };
 }
 
-/** Lunes de la semana de `d` (UTC). */
 function mondayOf(d: Date) {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = x.getUTCDay() || 7;
@@ -60,14 +105,18 @@ function mondayOf(d: Date) {
 const SEASON = [1.035, 1.045, 1.03, 1.01, 0.995, 0.985, 0.965, 0.955, 0.965, 0.985, 1.0, 1.02];
 
 async function main() {
-  // Plan
   await prisma.plan.upsert({
     where: { code: PLAN.code },
     update: { name: PLAN.name, priceCop: PLAN.priceCop, trialDays: PLAN.trialDays, periodDays: PLAN.periodDays },
-    create: { code: PLAN.code, name: PLAN.name, priceCop: PLAN.priceCop, trialDays: PLAN.trialDays, periodDays: PLAN.periodDays },
+    create: {
+      code: PLAN.code,
+      name: PLAN.name,
+      priceCop: PLAN.priceCop,
+      trialDays: PLAN.trialDays,
+      periodDays: PLAN.periodDays,
+    },
   });
 
-  // Productos
   for (const p of PRODUCTS) {
     await prisma.product.upsert({
       where: { slug: p.slug },
@@ -84,7 +133,6 @@ async function main() {
     });
   }
 
-  // Admin
   const adminEmail = (process.env.ADMIN_EMAIL ?? "").toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD ?? "";
   if (!adminEmail || adminPassword.length < 8) {
@@ -141,6 +189,15 @@ async function main() {
   });
   console.log("Tendero de prueba:", tendero.email);
 
+  const reference = await prisma.product.findFirst({ where: { isReference: true }, select: { id: true } });
+  if (reference) {
+    await prisma.priceAlert.upsert({
+      where: { userId_productId: { userId: tendero.id, productId: reference.id } },
+      update: {},
+      create: { userId: tendero.id, productId: reference.id },
+    });
+  }
+
   // Historial simulado: 104 semanas hasta la semana actual.
   const products = await prisma.product.findMany();
   const lastMonday = mondayOf(now);
@@ -151,7 +208,7 @@ async function main() {
   const paddyIdx: number[] = [];
   let level = 1;
   for (let w = 0; w < WEEKS + 6; w++) {
-    level *= 1 + (rand() - 0.48) * 0.018; // leve deriva al alza (inflación)
+    level *= 1 + (rand() - 0.48) * 0.018;
     paddyIdx.push(level);
   }
 

@@ -1,7 +1,3 @@
-/**
- * Contrato del motor de predicción. La API llama a `forecastProduct` por cada producto
- * y guarda el resultado como ForecastItem (estado DRAFT) para que el admin lo revise.
- */
 import type { Trend } from "@arrox/shared";
 
 export interface Observation {
@@ -10,17 +6,27 @@ export interface Observation {
   priceCop: number;
 }
 
+/** Área sembrada de un semestre comparada con el mismo semestre del año anterior (ENAM del DANE o una intención). */
+export interface PlantingEstimate {
+  /** Semestre, p. ej. "2026-I". */
+  period: string;
+  /** Fecha en que se conoció el dato (YYYY-MM-DD): el motor no lo usa antes. */
+  publishedAt: string;
+  /** Cambio % del área sembrada frente al mismo semestre del año anterior. */
+  changePct: number;
+  /** true: medición del DANE; false: intención o proyección de siembra. */
+  official?: boolean;
+}
+
 export interface ForecastOptions {
-  /** Semanas hacia adelante (2..26). */
   horizonWeeks: number;
-  /** Umbral (%) para decir que "sube" o "baja". Por defecto TREND_THRESHOLD_PCT. */
+  /** Umbral (%) para considerar que sube o baja; por defecto TREND_THRESHOLD_PCT. */
   thresholdPct?: number;
-  /**
-   * Serie del paddy verde (indicador adelantado). Si viene, el motor estima el rezago
-   * paddy→consumidor y ajusta/explica la predicción con esa señal.
-   */
+  /** Serie del paddy verde: se estima su rezago frente al producto y se usa para ajustar la predicción. */
   leadingIndicator?: Observation[];
-  /** Fecha de corte (YYYY-MM-DD). Por defecto la última observación. */
+  /** Área sembrada por semestre: menos siembra suele traer precios más altos unos meses después. */
+  planting?: PlantingEstimate[];
+  /** Fecha de corte (YYYY-MM-DD); por defecto la última observación. */
   asOf?: string;
 }
 
@@ -40,27 +46,30 @@ export interface ProductForecast {
   peakDate: string | null;
   changePct: number;
   trend: Trend;
-  /** Primera semana en que el cambio acumulado supera el umbral (null si no lo supera). */
+  /** Primera semana en que el cambio acumulado supera el umbral. */
   expectedDate: string | null;
-  /** 0..1, derivada del error del backtest. */
+  /** 0..1: tasa de acierto de dirección en el backtest (suavizada con Laplace). */
   confidence: number;
   lowerBound: number;
   upperBound: number;
   series: ForecastPoint[];
-  /** Ej: "ensemble(holt-damped, seasonal-naive, paddy-lead)" */
   method: string;
-  /** Frases en español, claras para un tendero. */
+  /** Frases en español para el tendero. */
   explanation: string[];
-  /** Métricas del backtest para el admin. */
   diagnostics: {
     observations: number;
     weeksOfHistory: number;
     backtestMape: number | null;
+    /** Error del backtest de "el precio no cambia", para comparar. */
+    naiveMape: number | null;
+    /** Pruebas usadas para la confianza. */
+    directionTests: number;
     paddyLagWeeks: number | null;
+    /** Efecto de la siembra si pasó el examen (−0,4: 10 % menos siembra ⇒ ~4 % más precio en 6 meses). */
+    plantingBeta: number | null;
   };
 }
 
-/** Error lanzado cuando no hay historial suficiente (mínimo 8 semanas). */
 export class InsufficientDataError extends Error {
   constructor(public readonly weeks: number) {
     super(`Historial insuficiente: ${weeks} semanas (mínimo 8)`);

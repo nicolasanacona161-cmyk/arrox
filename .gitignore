@@ -14,3 +14,6 @@ packages/database/src/generated/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+# Configuración local de Claude Code
+.claude/
+apps/web/AGENTS.md

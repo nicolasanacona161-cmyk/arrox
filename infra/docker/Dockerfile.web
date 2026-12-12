@@ -1,0 +1,20 @@
+# Imagen de la web Next.js (opcional).
+# docker build -f infra/docker/Dockerfile.web -t arrox-web .
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/shared ./packages/shared
+COPY apps/web ./apps/web
+RUN npm ci --workspace @arrox/web --include-workspace-root
+RUN npm run build --workspace @arrox/web
+
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/packages/shared ./packages/shared
+COPY --from=build /app/apps/web ./apps/web
+WORKDIR /app/apps/web
+USER node
+EXPOSE 3000
+CMD ["node", "../../node_modules/next/dist/bin/next", "start", "--port", "3000"]

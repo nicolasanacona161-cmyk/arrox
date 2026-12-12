@@ -1,7 +1,3 @@
-/**
- * Tipos de SALIDA (lo que la API devuelve). Fechas siempre como string ISO.
- * Dinero siempre en pesos colombianos enteros (COP), salvo `amountInCents` de Wompi.
- */
 import type {
   ForecastStatus,
   PaymentStatus,
@@ -59,7 +55,6 @@ export interface PaymentMethodDTO {
   status: "AVAILABLE" | "INACTIVE";
 }
 
-/** Respuesta de GET /auth/me */
 export interface MeDTO {
   user: UserDTO;
   subscription: SubscriptionDTO | null;
@@ -75,11 +70,13 @@ export interface ProductDTO {
   unit: UnitCode;
   unitKg: number;
   active: boolean;
+  /** Producto principal (se muestra gratis en la página pública y como titular). */
+  isReference: boolean;
   sortOrder: number;
 }
 
 export interface PricePointDTO {
-  date: string; // YYYY-MM-DD
+  date: string;
   priceCop: number;
 }
 
@@ -105,7 +102,7 @@ export interface CurrentPriceDTO {
 }
 
 export interface ForecastPointDTO {
-  date: string; // semana (lunes) YYYY-MM-DD
+  date: string;
   price: number;
   lower: number;
   upper: number;
@@ -116,18 +113,20 @@ export interface ForecastItemDTO {
   product: ProductDTO;
   currentPrice: number;
   predictedPrice: number; // precio esperado al final del horizonte
+  /** Valor original del motor (antes de ajustes del admin). La API sí ajusta `series` al editar. */
+  modelPrice: number;
   peakPrice: number;
   peakDate: string | null;
-  changePct: number; // (predicted - current) / current * 100
+  changePct: number;
   trend: Trend;
   /** Primera fecha en que se espera que el cambio supere el umbral (cuándo sube/baja). */
   expectedDate: string | null;
-  confidence: number; // 0..1
+  confidence: number;
   lowerBound: number;
   upperBound: number;
   series: ForecastPointDTO[];
   method: string;
-  explanation: string[]; // frases en español generadas por el motor
+  explanation: string[];
   adminNote: string | null;
 }
 
@@ -146,25 +145,23 @@ export interface ForecastDTO {
   items: ForecastItemDTO[];
 }
 
-/** GET /market/summary: lo principal del panel del tendero. */
 export interface MarketSummaryDTO {
-  asOf: string | null; // fecha del último precio cargado
+  asOf: string | null;
   prices: CurrentPriceDTO[];
-  forecast: ForecastDTO | null; // última predicción PUBLICADA
+  forecast: ForecastDTO | null;
 }
 
-/** GET /public/teaser: lo que se muestra sin suscripción. */
 export interface TeaserDTO {
   asOf: string | null;
   /** Solo el producto de referencia (bulto blanco corriente) con variación, sin predicción. */
   reference: CurrentPriceDTO | null;
-  forecastTrend: Trend | null; // sube/baja/estable, sin cifras ni fechas
+  forecastTrend: Trend | null;
   lastPublishedAt: string | null;
 }
 
 export interface NotificationDTO {
   id: string;
-  type: "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "BILLING" | "SYSTEM";
+  type: "FORECAST_PUBLISHED" | "PRICE_UPDATE" | "PRICE_ALERT" | "BILLING" | "SYSTEM";
   title: string;
   body: string;
   link: string | null;
@@ -177,13 +174,12 @@ export interface PaymentDTO {
   reference: string;
   amountCop: number;
   status: PaymentStatus;
-  method: string | null; // CARD, NEQUI, PSE, ...
+  method: string | null;
   wompiTransactionId: string | null;
   createdAt: string;
   user?: { id: string; email: string; businessName: string };
 }
 
-/** GET /billing/wompi/config */
 export interface WompiConfigDTO {
   mode: "mock" | "sandbox" | "production";
   publicKey: string;
@@ -205,11 +201,11 @@ export interface CheckoutDTO {
 export interface AdminStatsDTO {
   users: { total: number; tenderos: number; newLast30d: number };
   subscriptions: Record<SubscriptionStatus, number>;
-  mrrCop: number; // ACTIVE * precio
-  revenueLast30dCop: number; // pagos APPROVED últimos 30 días
+  mrrCop: number;
+  revenueLast30dCop: number;
   lastPriceDate: string | null;
   lastPublishedForecastAt: string | null;
-  pendingForecasts: number; // DRAFT + APPROVED
+  pendingForecasts: number;
 }
 
 export interface AdminUserDTO extends UserDTO {
@@ -225,4 +221,49 @@ export interface AuditLogDTO {
   data: unknown;
   createdAt: string;
   actor: { id: string; name: string } | null;
+}
+
+export interface PriceAlertDTO {
+  product: ProductDTO;
+  /** null cuando el tendero aún no ha configurado este producto. */
+  alert: { active: boolean; thresholdPct: number; onDrop: boolean } | null;
+  latestPrice: number | null;
+}
+
+export interface PlantingReportDTO {
+  id: string;
+  /** "2026-I" */
+  period: string;
+  year: number;
+  semester: 1 | 2;
+  kind: "OFFICIAL" | "INTENTION";
+  plantedHa: number;
+  /** Cambio % frente al área oficial del mismo semestre del año anterior. */
+  changePct: number | null;
+  productionT: number | null;
+  publishedAt: string;
+  source: string;
+  notes: string | null;
+}
+
+export interface PlantingCaseDTO {
+  period: string;
+  changePct: number;
+  /** Cambio % del precio en los 6 meses siguientes a la publicación del dato. */
+  priceChangePct: number;
+}
+
+export interface PlantingSummaryDTO {
+  /** Último dato oficial del DANE. */
+  latest: PlantingReportDTO | null;
+  /** Intención de siembra de un semestre que el DANE aún no ha medido. */
+  intention: PlantingReportDTO | null;
+  /** Producto con que se miden los casos (el de referencia). */
+  product: { name: string; unitLabel: string } | null;
+  /** Cambio % del precio desde que se publicó el último dato oficial hasta el último precio. */
+  priceSinceLatestPct: number | null;
+  /** Semestres pasados con un cambio de siembra parecido (≥ 10 % en el mismo sentido) y lo que hizo el precio. */
+  similarCases: PlantingCaseDTO[];
+  /** Últimos semestres oficiales, del más antiguo al más reciente. */
+  history: PlantingReportDTO[];
 }

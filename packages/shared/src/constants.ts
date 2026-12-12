@@ -1,5 +1,3 @@
-/** Constantes de negocio compartidas entre API y web. */
-
 export const APP_NAME = "Arrox";
 
 /** Único plan: mensual con prueba gratis. */
@@ -13,7 +11,6 @@ export const PLAN = {
   graceDays: 3,
 } as const;
 
-/** Equivalencias de peso usadas en Colombia. */
 export const KG = {
   BULTO_50KG: 50,
   ARROBA: 12.5,
@@ -49,7 +46,6 @@ export const CATEGORY_LABEL: Record<ProductCategory, string> = {
 export const SUBSCRIPTION_STATUSES = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED", "EXPIRED"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-/** Estados con acceso a los datos premium. */
 export const ACCESS_STATUSES: readonly SubscriptionStatus[] = ["TRIALING", "ACTIVE", "PAST_DUE"];
 
 export const FORECAST_STATUSES = ["DRAFT", "APPROVED", "PUBLISHED", "REJECTED", "ARCHIVED"] as const;
@@ -69,3 +65,9 @@ export const TREND_THRESHOLD_PCT = 2;
 
 export const DISCLAIMER =
   "Las predicciones son estimaciones basadas en datos históricos y análisis de mercado. No son una garantía del precio futuro.";
+
+/** Umbrales que el tendero puede escoger para sus alarmas de precio (en %). */
+export const ALERT_THRESHOLDS = [2, 3, 5, 10] as const;
+export const DEFAULT_ALERT_THRESHOLD = 3;
+/** Un precio con fecha más vieja que esto no dispara alarmas. El DANE publica el dato mensual días después del cierre del mes. */
+export const ALERT_MAX_PRICE_AGE_DAYS = 45;

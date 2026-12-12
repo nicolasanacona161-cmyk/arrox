@@ -2,7 +2,7 @@
   "name": "arrox",
   "version": "0.1.0",
   "private": true,
-  "description": "Arrox: inteligencia de precios del arroz en Colombia para tenderos (suscripción mensual).",
+  "description": "Arrox: inteligencia de precios del arroz en Colombia para tenderos (suscripciÃ³n mensual).",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -16,16 +16,23 @@
     "db:migrate": "npm run migrate --workspace @arrox/database",
     "db:deploy": "npm run deploy --workspace @arrox/database",
     "db:seed": "npm run seed --workspace @arrox/database",
+    "db:import-sipsa": "npm run import-sipsa --workspace @arrox/database --",
+    "db:import-enam": "npm run import-enam --workspace @arrox/database --",
     "db:reset": "npm run reset --workspace @arrox/database",
     "dev:api": "npm run dev --workspace @arrox/api",
     "dev:web": "npm run dev --workspace @arrox/web",
+    "start": "node scripts/iniciar.mjs",
     "dev": "node scripts/dev.mjs",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "jobs:run": "npm run jobs --workspace @arrox/api"
+    "jobs:run": "npm run jobs --workspace @arrox/api",
+    "forecast:evaluate": "npm run forecast:evaluate --workspace @arrox/api",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "prettier": "3.10.2",
     "typescript": "5.9.3"
   },
   "allowScripts": {
@@ -33,5 +40,6 @@
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true,
     "@embedded-postgres/windows-x64@17.12.0-beta.19": true
-  }
+  },
+  "license": "UNLICENSED"
 }

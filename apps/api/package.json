@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "build": "tsup",
     "jobs": "tsx --env-file=../../.env src/jobs/run-once.ts",
+    "forecast:evaluate": "tsx --env-file=../../.env src/scripts/evaluate-forecasts.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --env-file=../../.env --import tsx --test \"src/**/*.test.ts\""
   },
