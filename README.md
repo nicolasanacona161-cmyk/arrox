@@ -76,6 +76,9 @@ Wompi arranca en modo `mock` (no cobra).
 - [Modelo de predicción: fórmulas](docs/tecnico/modelo-de-prediccion.md)
 - [Manual del administrador](docs/operacion/manual-admin.md)
 - [Costos y punto de equilibrio](docs/negocio/costos-y-punto-de-equilibrio.md)
+- [La cuenta con una suscripción de $20.000 al mes](informacion/informes/cuenta-suscripcion-20000.md)
+- [Informe de Arrox: cómo está hecha la página, de dónde salen los datos y cómo se predice](informacion/informes/informe-arrox.md)
+- [Archivos para cargar a la página](informacion/cargar-a-la-pagina/LEEME.md)
 - [Despliegue en AWS](infra/aws/README.md)
 - [Activar WhatsApp](packages/notifications/README.md)
 
